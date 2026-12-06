@@ -104,19 +104,19 @@ export const HttpSchema = z.object({
 
 export const GitSchema = z.object({
   enabled: z.boolean().default(false),
-  repositories: z.record(z.string(), z.string()).default({}),
+  repositories: z.record(z.string(), z.string()).prefault({}),
   tokens: z
     .object({
       github: z.string().optional(),
       gitlab: z.string().optional(),
     })
-    .default({}),
+    .prefault({}),
   apiBase: z
     .object({
       github: z.string().url().optional(),
       gitlab: z.string().url().optional(),
     })
-    .default({}),
+    .prefault({}),
 });
 
 export const RedactionSchema = z.object({
@@ -160,22 +160,22 @@ export const ConfigSchema = z.object({
   tenants: z.record(z.string(), z.object({ panels: z.array(z.string()) })).optional(),
   panels: z.record(z.string(), PanelSchema),
   defaultPanel: z.string().optional(),
-  groups: z.record(z.string(), z.array(z.string())).default({}),
+  groups: z.record(z.string(), z.array(z.string())).prefault({}),
   schedules: z.array(ScheduleConfigSchema).default([]),
-  storage: StorageSchema.default({}),
-  retention: RetentionSchema.default({}),
-  console: ConsoleSchema.default({}),
-  monitoring: MonitoringSchema.default({}),
-  diagnostics: DiagnosticsSchema.default({}),
-  remediation: RemediationSchema.default({}),
-  policy: PolicySchema.default({}),
-  approval: ApprovalSchema.default({}),
+  storage: StorageSchema.prefault({}),
+  retention: RetentionSchema.prefault({}),
+  console: ConsoleSchema.prefault({}),
+  monitoring: MonitoringSchema.prefault({}),
+  diagnostics: DiagnosticsSchema.prefault({}),
+  remediation: RemediationSchema.prefault({}),
+  policy: PolicySchema.prefault({}),
+  approval: ApprovalSchema.prefault({}),
   maintenanceWindows: z.array(MaintenanceWindowSchema).default([]),
   emergencyOverride: z.boolean().default(false),
-  git: GitSchema.default({}),
-  http: HttpSchema.default({}),
-  log: LogSchema.default({}),
-  redaction: RedactionSchema.default({}),
+  git: GitSchema.prefault({}),
+  http: HttpSchema.prefault({}),
+  log: LogSchema.prefault({}),
+  redaction: RedactionSchema.prefault({}),
 });
 
 export type PanelConfig = z.infer<typeof PanelSchema>;
