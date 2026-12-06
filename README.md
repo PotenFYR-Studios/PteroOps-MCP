@@ -3,7 +3,7 @@
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:8b5cf6,50:ec4899,100:f97316&height=220&section=header&text=PteroOps&fontSize=64&fontColor=ffffff&fontAlignY=34&desc=AI%20SRE%20%C2%B7%20Self-healing%20%C2%B7%20Pterodactyl&descSize=20&descAlignY=56&animation=twinkling" width="100%" alt="PteroOps banner"/>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/PotenFYR-Studios/PteroOps-MCP/ci.yml?branch=main&style=for-the-badge&logo=githubactions&label=CI&color=2ea043&labelColor=1c1e26)](https://github.com/PotenFYR-Studios/PteroOps-MCP/actions/workflows/ci.yml)
-[![license](https://img.shields.io/badge/license-MIT-8b5cf6.svg?style=for-the-badge&labelColor=1c1e26)](LICENSE)
+[![license](https://img.shields.io/badge/License-Apache--2.0%20%2B%20Commons%20Clause-8b5cf6?style=for-the-badge&labelColor=1c1e26)](LICENSE)
 [![node](https://img.shields.io/badge/node-%E2%89%A522-ec4899.svg?style=for-the-badge&logo=nodedotjs&logoColor=white&labelColor=1c1e26)](https://nodejs.org)
 [![MCP](https://img.shields.io/badge/MCP-stdio%20%2B%20HTTP-f97316.svg?style=for-the-badge&labelColor=1c1e26)](https://modelcontextprotocol.io)
 [![PRs](https://img.shields.io/badge/PRs-welcome-2ea043.svg?style=for-the-badge&labelColor=1c1e26)](CONTRIBUTING.md)
@@ -308,6 +308,27 @@ investigation and remediation flows end-to-end.
 Small slices, tests with every behavior change, the docs hub updated in the same change, see
 [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) for coding agents.
 
-## License
+## 📜 License
 
-MIT, see [LICENSE](LICENSE).
+**PteroOps-MCP** is licensed under the **Apache License 2.0** with the **Commons Clause** condition, kept as two files:
+
+| File | What it holds |
+|:---|:---|
+| [`LICENSE`](LICENSE) | The Apache License 2.0, full and unmodified text |
+| [`COMMONS-CLAUSE`](COMMONS-CLAUSE) | The Commons Clause v1.0 condition that applies on top of it |
+
+- ✅ **Free** to use, study, fork, modify, self-host and redistribute, including commercially and inside larger products or services you build around it.
+- ❌ **Not allowed:** selling PteroOps-MCP itself, or a product or service whose value derives entirely or substantially from it (paid hosting of PteroOps-MCP alone included).
+- ❌ Using PotenFYR names, logos or trademarks to imply endorsement (Apache-2.0 §6).
+
+The two files are the authoritative legal text; this section is a plain-English summary.
+
+---
+
+<!-- markdownlint-disable -->
+<div align="center">
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:f97316,50:ec4899,100:8b5cf6&height=120&section=footer&text=Made%20with%20%E2%9D%A4%EF%B8%8F%20by%20PotenFYR%20Studios&fontSize=22&fontColor=ffffff&animation=twinkling" width="100%" alt="footer"/>
+
+</div>
+<!-- markdownlint-enable -->
