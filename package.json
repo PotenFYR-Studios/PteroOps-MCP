@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "AI SRE & self-healing operations for Pterodactyl: MCP server with persistent console intelligence, application detection, incident management and policy-controlled remediation.",
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "PotenFYR Studios",
   "homepage": "https://github.com/PotenFYR-Studios/PteroOps-MCP#readme",
   "repository": {
@@ -40,7 +40,8 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "COMMONS-CLAUSE"
   ],
   "publishConfig": {
     "access": "public",
