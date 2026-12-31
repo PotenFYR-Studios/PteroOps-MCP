@@ -1,0 +1,23 @@
+stages: [build]
+
+build:
+  stage: build
+  image: node:24-bookworm
+  script:
+    - |
+      set -eu
+      test -z "${GH_TOKEN:-}" || { echo 'Unexpected release credential in build'; exit 1; }
+      mkdir -p dist
+      npm ci
+      npm run build
+      test -n "$(ls -A dist)"
+      mkdir -p dist
+      tar -czf /tmp/build.tar.gz -C dist .
+      mv dist /tmp/site-output
+      mkdir dist
+      mv /tmp/build.tar.gz "dist/$CI_PROJECT_NAME.tar.gz"
+      test -n "$(ls -A dist)"
+  artifacts:
+    paths: [dist/]
+    expire_in: 7 days
+
