@@ -866,6 +866,3964 @@
           "alt": "PteroOps-MCP · Log analysis"
         }
       ]
+    },
+    {
+      "slug": "agent-guide",
+      "title": "Agent Guide.",
+      "summary": "Operating PteroOps over MCP Audience: AI agents, LLM applications, and developers building agents on top of PteroOps. This document teaches behavior, not API signatures. Tool schemas: mcp-reference.md. > Status note: all designed phases are implemented. 55 tools, 14 resources, 8 prompts.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Operating PteroOps over MCP Audience: AI agents, LLM applications, and developers building agents on top of PteroOps. This document teaches behavior, not API signatures. Tool schemas: mcp-reference.md. > Status note: all designed phases are implemented. 55 tools, 14 resources, 8 prompts."
+        },
+        {
+          "type": "quote",
+          "text": "Per-tool details live in mcp-reference.md; honest limitations (Git dirty-state needs an active console, backup-restore rollback is manual) are listed in docs/status.md. Always call ptero_get_capabilities first, it reports which tools are actually registered with the configured credentials. ---"
+        },
+        {
+          "type": "heading",
+          "text": "1."
+        },
+        {
+          "type": "paragraph",
+          "text": "Golden rules 1. Call ptero_get_capabilities first. It tells you which panels exist and which tools are usable. Never assume a tool exists because this guide mentions it. 2. Diagnose before restart. A restart destroys the crash evidence you need. Restart only after you have captured console context and either diagnosed the cause or received explicit user instruction. 3. Evidence before action. Before proposing anything mutating, state: what you observed, what you infer, how confident you are, what you would do, what could go wrong, how to undo it. 4. Respect annotations and risk. Every tool carries readOnlyHint / destructiveHint. ptero_get_risk classifies proposed actions. HIGH/CRITICAL actions require approval, never execute them unprompted. 5. Policy overrides you. If policy denies an action, do not retry variations to bypass it. Report the denial and its reason. 6. Separate facts from hypotheses, in your reasoning and your output. PteroOps returns observedFacts, probableCauses[].confidence and missingEvidence[] separately; keep them separate. 7. Stay bounded. Use the provided limits (limit, window, maxLines). Never request unbounded console output; PteroOps will cap it, but asking for it signals misunderstanding. 8. Never put secrets in commands or logs. No API keys, tokens or passwords in console commands, file content, or your own messages. 9. One server at a time unless correlating. With multi-server symptoms, run ptero_investigate_incident or at least check shared infrastructure before touching servers individually. 10. Report incidents, don't hide them. When you conclude a diagnosis, make sure an incident exists (ptero_diagnose opens one automatically when warranted). ---"
+        },
+        {
+          "type": "heading",
+          "text": "2."
+        },
+        {
+          "type": "paragraph",
+          "text": "The investigation ladder Follow this order. Each rung answers a question; stop as soon as you can answer the user safely."
+        },
+        {
+          "type": "table",
+          "columns": [
+            "#",
+            "Question",
+            "Tool(s)"
+          ],
+          "rows": [
+            [
+              "1",
+              "What exists? Which panels/capabilities?",
+              "ptero_get_capabilities"
+            ],
+            [
+              "2",
+              "Which server(s) are affected?",
+              "ptero_list_servers, ptero_get_server"
+            ],
+            [
+              "3",
+              "What is the current state and is it healthy?",
+              "ptero_get_health, ptero_get_metrics"
+            ],
+            [
+              "4",
+              "What does the console say?",
+              "ptero_console_query, ptero_analyze_logs"
+            ],
+            [
+              "5",
+              "What is actually running?",
+              "ptero_detect_application"
+            ],
+            [
+              "6",
+              "Is it crash-looping? Since when?",
+              "ptero_get_health (status crash_loop), ptero_list_incidents"
+            ],
+            [
+              "7",
+              "What changed recently?",
+              "ptero_get_change_history"
+            ],
+            [
+              "8",
+              "Has this happened before?",
+              "ptero_list_incidents (fingerprint match), ptero_get_incident"
+            ],
+            [
+              "9",
+              "What is the structured diagnosis?",
+              "ptero_diagnose"
+            ],
+            [
+              "10",
+              "What should be done?",
+              "ptero_propose_remediation → approval → execute → verify"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Anti-pattern: jumping from rung 3 directly to ptero_power_action: restart. The only justification for restart-before-diagnosis is explicit user instruction after you've explained the trade-off (evidence loss). ---"
+        },
+        {
+          "type": "heading",
+          "text": "3."
+        },
+        {
+          "type": "paragraph",
+          "text": "Symptom → first move"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Symptom",
+            "First moves (in order)",
+            "Avoid until diagnosed"
+          ],
+          "rows": [
+            [
+              "Server keeps restarting",
+              "ptero_get_health → ptero_console_query(severities=[error,fatal], window)-last 30m → ptero_get_change_history",
+              "restarting, killing"
+            ],
+            [
+              "Server offline unexpectedly",
+              "ptero_get_metrics (state history) → ptero_console_query around the last running timestamp",
+              "starting blindly"
+            ],
+            [
+              "Memory climbing / OOM",
+              "ptero_get_metrics → ptero_analyze_logs(patterns=[oom]) → detect application (heap flags)",
+              "raising limits without evidence of cause"
+            ],
+            [
+              "Players/users can't connect",
+              "ptero_get_health (process ok?) → ptero_network_diagnose → console for bind errors",
+              "restarting proxy and backends together"
+            ],
+            [
+              "Errors after a change",
+              "ptero_get_change_history(around=<first error ts>) → ptero_analyze_logs",
+              "editing files before reading them"
+            ],
+            [
+              "Many servers down at once",
+              "ptero_list_servers → ptero_investigate_incident; check shared node/DB",
+              "independent per-server restarts"
+            ],
+            [
+              "Disk filling up",
+              "ptero_get_metrics → ptero_backup_status → log/backup growth check",
+              "deleting files blind"
+            ],
+            [
+              "Slow but running",
+              "ptero_get_metrics history vs baselines → dependency check",
+              ""
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "treating \"running\" as \"healthy\""
+        },
+        {
+          "type": "heading",
+          "text": "4."
+        },
+        {
+          "type": "paragraph",
+          "text": "Tool chooser (quick reference) Always start here: ptero_get_capabilities."
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Need",
+            "Use",
+            "Not this"
+          ],
+          "rows": [
+            [
+              "Inventory",
+              "ptero_list_servers",
+              "many ptero_get_server calls"
+            ],
+            [
+              "One server's details",
+              "ptero_get_server",
+              "-"
+            ],
+            [
+              "Is it OK?",
+              "ptero_get_health",
+              "eyeballing state == running"
+            ],
+            [
+              "Raw numbers",
+              "ptero_get_metrics",
+              "-"
+            ],
+            [
+              "\"What errors happened?\"",
+              "ptero_console_query",
+              "dumping the whole console"
+            ],
+            [
+              "\"What do these errors mean?\"",
+              "ptero_analyze_logs",
+              "pasting logs into your own context manually"
+            ],
+            [
+              "What is running here?",
+              "ptero_detect_application",
+              "filename guessing in messages"
+            ],
+            [
+              "Dependency problems",
+              "ptero_analyze_dependencies",
+              "guessing from console alone"
+            ],
+            [
+              "Full investigation",
+              "ptero_diagnose",
+              "chaining 8 tools yourself when one call does it"
+            ],
+            [
+              "Incident history",
+              "ptero_list_incidents / ptero_get_incident",
+              "memory of the conversation"
+            ],
+            [
+              "What changed?",
+              "ptero_get_change_history",
+              "asking the user to remember"
+            ],
+            [
+              "Fix planning",
+              "ptero_propose_remediation",
+              "ptero_write_patch / ptero_power_action directly"
+            ],
+            [
+              "Executing an approved fix",
+              "ptero_execute_remediation",
+              "manual multi-step changes"
+            ],
+            [
+              "Restart (justified)",
+              "ptero_power_action: restart",
+              "kill unless process is wedged"
+            ],
+            [
+              "Console command",
+              "ptero_send_command",
+              ""
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "using commands to do what file tools should do"
+        },
+        {
+          "type": "heading",
+          "text": "5. Worked example, crash loop"
+        },
+        {
+          "type": "code",
+          "language": "text",
+          "text": "1. ptero_get_capabilities → panel \"production\" has client.console.read/write\n2. ptero_list_servers → production/survival, state \"starting\" (restarts often)\n3. ptero_get_health {server:\"survival\"} → status \"crash_loop\", evidence: 4 starts, avg runtime 38s\n4. ptero_console_query {server, window:\"45m\", severities:[\"error\",\"fatal\"], limit:50} → fatal: \"java.lang.OutOfMemoryError: Java heap space\"\n5. ptero_detect_application {server} → paper 1.21.4, confidence 0.94, evidence [...]\n6. ptero_analyze_logs {server, window:\"45m\"} → issue #1: OOM, 4 occurrences, first 12:31:44, last 12:44:02; stack trace grouped; patterns: oom_java\n7. ptero_get_change_history {server, around:\"12:31:00\", window:\"20m\"} → change at 12:27:10: plugins/EssentialsX.jar replaced (actor: user, before_hash→after_hash)\n8. ptero_diagnose {server} → probable cause: JVM heap exhaustion with new EssentialsX build (correlation: 4m before first OOM), confidence 0.78; recommendations: raise heap OR revert plugin (rollback: restore file snapshot), missing evidence: allocator usage for that plugin\n9. ptero_get_incident {id} → incident with evidence, timeline; no restart performed"
+        },
+        {
+          "type": "paragraph",
+          "text": "Your user-facing summary (explainability template): - Observed: 4 OOM crashes in 45 min; plugin JAR changed 4 min before first crash."
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Meaning: the new EssentialsX build exhausts the heap; the change is the likely trigger.",
+            "Confidence: 0.78, strong temporal correlation, but not yet proven the plugin is the sole consumer.",
+            "Proposed: revert the plugin JAR (rollback: restore snapshot) or raise heap; both require approval.",
+            "Risk / rollback: MEDIUM (file restore is HIGH if chosen), snapshot exists, reverse action is re-apply. ---"
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "6. Multi-server example"
+        },
+        {
+          "type": "code",
+          "language": "text",
+          "text": "1. ptero_list_servers → 6 servers on node \"wolverine-02\" all offline\n2. ptero_investigate_incident {node:\"wolverine-02\"} → timeline alignment (< 90s spread), shared node identified, one parent incident proposed\n3. Do NOT restart each server. → remediation targets the node-level cause first"
+        },
+        {
+          "type": "paragraph",
+          "text": "If the tools for this do not exist yet in your release, say so; do not improvise per-server actions and call it correlation. ---"
+        },
+        {
+          "type": "heading",
+          "text": "7. Reading evidence and confidence"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Concept",
+            "Where",
+            "Meaning"
+          ],
+          "rows": [
+            [
+              "observedFacts",
+              "diagnostics, detection",
+              "Directly measured or read; no interpretation"
+            ],
+            [
+              "probableCauses[].kind=inferred",
+              "diagnostics",
+              "Concluded from facts via deterministic rules (e.g. pattern × timing)"
+            ],
+            [
+              "hypotheses",
+              "diagnostics",
+              "Plausible but unverified; requires more evidence"
+            ],
+            [
+              "confidence (0 - 1)",
+              "detection, causes",
+              "Derived from evidence weight/count, never random; treat < 0.5 as \"ask, don't act\""
+            ],
+            [
+              "missingEvidence",
+              "diagnostics",
+              "What would raise confidence; request it before acting on weak causes"
+            ],
+            [
+              "evidence[]",
+              "everywhere",
+              "Source, timestamp, excerpt/fingerprint, quote these, don't paraphrase away"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Confidence communication: HIGH (exact fatal signature + known incompatible dependency), MEDIUM (strong correlation, incomplete evidence), LOW (weak circumstantial). Never present a probable cause as a fact. ---"
+        },
+        {
+          "type": "heading",
+          "text": "8. Risk, approvals, and dry-run"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Risk",
+            "Meaning for you"
+          ],
+          "rows": [
+            [
+              "LOW",
+              "May be auto-approved where configured; still audited"
+            ],
+            [
+              "MEDIUM",
+              "Requires approval unless the operator configured otherwise"
+            ],
+            [
+              "HIGH",
+              "Explicit approval required, ask the user in plain language"
+            ],
+            [
+              "CRITICAL",
+              "Never automated. Explicit approval + strong confirmation; policy may deny outright"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Rules: every mutating proposal states exact actions, affected files/servers, reason, expected effect, risk, rollback, expiry. Use dryRun whenever offered and show the exact operation, diff, restart requirement and rollback before asking for approval. If verification after a fix fails, the system rolls back and records it, report that outcome, never hide it. ---"
+        },
+        {
+          "type": "heading",
+          "text": "9."
+        },
+        {
+          "type": "paragraph",
+          "text": "Do-not list - Do not restart before diagnosing (unless the user explicitly instructs it after you explain)."
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Do not execute HIGH/CRITICAL actions without approval (\"the user seemed to want it\" is not approval).",
+            "Do not edit files without reading them first, or without a diff + rollback path.",
+            "Do not treat ptero_power_action returning success as \"fixed\", verify with ptero_get_health.",
+            "Do not request unbounded console dumps; use filters, windows and limits.",
+            "Do not repeat a past remediation just because operational memory shows it worked before, revalidate the evidence for the current failure.",
+            "Do not put secrets in any tool input or message.",
+            "Do not present hypotheses as facts, or confidence as certainty."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "capability-map",
+      "title": "Capability Map",
+      "summary": "Every capability from the product comparison matrix, mapped to the PteroOps implementation. Status is the same three-valued scheme used in docs/status.md: IMPLEMENTED · PARTIAL (works with a documented caveat) · PLANNED.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Every capability from the product comparison matrix, mapped to the PteroOps implementation. Status is the same three-valued scheme used in docs/status.md: IMPLEMENTED · PARTIAL (works with a documented caveat) · PLANNED."
+        },
+        {
+          "type": "heading",
+          "text": "Baseline Pterodactyl operations"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Capability",
+            "Status",
+            "Delivered by",
+            "Notes"
+          ],
+          "rows": [
+            [
+              "Server discovery",
+              "IMPLEMENTED",
+              "ptero_list_servers, ptero://servers",
+              "Multi-panel, identity is tenant/panel/serverId"
+            ],
+            [
+              "Server status",
+              "IMPLEMENTED",
+              "ptero_get_server, ptero_get_health, ptero_get_resources via get_metrics",
+              "Health is application-aware, not just state == running"
+            ],
+            [
+              "CPU / RAM / disk",
+              "IMPLEMENTED",
+              "ptero_get_metrics",
+              "Live sample + stored history + stats + disk-growth estimate"
+            ],
+            [
+              "Start / stop / restart / kill",
+              "IMPLEMENTED",
+              "ptero_power_action",
+              "Crash-loop guard, restart budget, HIGH-risk confirmation"
+            ],
+            [
+              "Console (live)",
+              "IMPLEMENTED",
+              "WebSocket streamer + ptero_console_watch",
+              "Auto-reconnect, token refresh, bounded live capture"
+            ],
+            [
+              "Persistent console",
+              "IMPLEMENTED",
+              "ptero_console_query, console retention",
+              "Classified, fingerprinted, pruned per policy"
+            ],
+            [
+              "Console search",
+              "IMPLEMENTED",
+              "ptero_console_query (text/regex/severity/fingerprint, first/before modes)",
+              "\"Show errors from the last 20 minutes\", \"what happened before the crash\""
+            ],
+            [
+              "Files",
+              "IMPLEMENTED",
+              "ptero_list_files, ptero_read_file, ptero_search_files",
+              "Path-confined, size-capped, redacted"
+            ],
+            [
+              "File editing",
+              "IMPLEMENTED",
+              "ptero_write_patch, ptero_validate_config, snapshots",
+              "Hash-guarded diff-first writes, stale-write refusal, verified re-read, rollback snapshot"
+            ],
+            [
+              "Backups",
+              "IMPLEMENTED",
+              "ptero_list_backups, ptero_create_backup, ptero_backup_status",
+              "Coverage intelligence incl. stale/failing/suspicious warnings"
+            ],
+            [
+              "Databases",
+              "IMPLEMENTED",
+              "ptero_list_databases, ptero_manage_database",
+              "Passwords never returned"
+            ],
+            [
+              "Schedules",
+              "IMPLEMENTED",
+              "ptero_list_schedules, ptero_manage_schedule",
+              "Task commands pass the command policy"
+            ],
+            [
+              "Allocations",
+              "IMPLEMENTED",
+              "ptero_list_allocations, ptero_manage_allocation",
+              "Assign / primary / notes / release"
+            ],
+            [
+              "Subusers",
+              "IMPLEMENTED",
+              "ptero_list_subusers, ptero_manage_subuser",
+              "Invite / update / remove, audited"
+            ],
+            [
+              "Admin API",
+              "IMPLEMENTED",
+              "ptero_admin_list_nodes, ptero_admin_list_users, ptero_admin_list_nests",
+              "Read-only by design; destructive admin ops are excluded"
+            ],
+            [
+              "Authentication",
+              "IMPLEMENTED",
+              "ptlc_* / ptla_* capability registry",
+              "Tools unregister when keys cannot support them; secrets never printed"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Foundations"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Capability",
+            "Status",
+            "Delivered by",
+            "Notes"
+          ],
+          "rows": [
+            [
+              "Multi-tenant foundation",
+              "IMPLEMENTED",
+              "tenant-scoped repositories, tenants config, PostgreSQL driver, Redis locks",
+              "Isolation enforced below the MCP layer; per-tenant incidents, console, files, audit"
+            ],
+            [
+              "Audit logs",
+              "IMPLEMENTED",
+              "append-only audit_events, ptero_query_audit, ptero_export_audit, compliance retention preset",
+              "Actor, tool, target, decision, approval, correlation id; CSV/JSON export; never scrubbed of audit truth, always redacted of secrets"
+            ],
+            [
+              "Monitoring",
+              "IMPLEMENTED",
+              "monitor loop, scheduler, /metrics, /ui",
+              "Samples, transitions, proactive incidents, 6 scheduled job kinds, Prometheus + console"
+            ],
+            [
+              "Intelligent log analysis",
+              "IMPLEMENTED",
+              "ptero_analyze_logs (16 pattern classes, stack traces, lifecycle)",
+              "Deterministic, bounded, positive+negative fixtures"
+            ],
+            [
+              "Application detection",
+              "IMPLEMENTED",
+              "ptero_detect_application (+ profiles)",
+              "Multi-signal confidence/evidence; never fabricates versions"
+            ],
+            [
+              "Dependency analysis",
+              "IMPLEMENTED",
+              "ptero_analyze_dependencies",
+              "Node, Python, JVM (Maven/Gradle/catalogs), Go, Rust, Composer, Bundler, NuGet, MC plugins/mods"
+            ],
+            [
+              "Crash-loop diagnosis",
+              "IMPLEMENTED",
+              "crash-loop detector/tracker, ptero_get_health, ptero_diagnose",
+              "Windowed, persistent, evidence-backed; restart guard"
+            ],
+            [
+              "AI code debugging",
+              "IMPLEMENTED",
+              "ptero_debug_context, ptero_search_files, ptero_validate_config, ptero_diagnose.codeContext",
+              "Stack frames → server files → bounded numbered snippets + config validation + symbol matching, all evidence-based"
+            ],
+            [
+              "Automated testing",
+              "IMPLEMENTED",
+              "ptero_run_tests (pre/post/smoke), TestEngine inside remediation transactions",
+              "Crash state, detection, health, error rate, ready markers, config syntax"
+            ],
+            [
+              "Automatic rollback",
+              "IMPLEMENTED",
+              "remediation executor",
+              "Verification/stabilization failure → automatic rollback; incomplete rollbacks reported honestly"
+            ],
+            [
+              "Git integration",
+              "PARTIAL",
+              "ptero_git_status, ptero_git_history, ptero_git_deploy, ptero_git_rollback, known-good revisions",
+              "Provider API (GitHub/GitLab) for history/compare; dirty-state still needs a shell-capable console stream (dirty: null + note otherwise)"
+            ],
+            [
+              "Network diagnosis",
+              "IMPLEMENTED",
+              "ptero_network_diagnose",
+              "Allocation/port/config checks; probes opt-in and scoped to allocations or configured targets"
+            ],
+            [
+              "Application health checks",
+              "IMPLEMENTED",
+              "health engine + ptero_get_health, ptero_run_health_check",
+              "Ready markers from profiles, restart frequency, error rate, pressure checks with explanations"
+            ],
+            [
+              "Cross-server reasoning",
+              "IMPLEMENTED",
+              "ptero_investigate_incident, IncidentCorrelationEngine",
+              "Temporal clustering × topology; one parent incident; no per-server thrash"
+            ],
+            [
+              "Infrastructure topology",
+              "IMPLEMENTED",
+              "ptero_get_topology, /ui/topology",
+              "Panels/nodes/servers/allocations/databases/apps/repos + relations, focus/depth queries"
+            ],
+            [
+              "Persistent incidents",
+              "IMPLEMENTED",
+              "incident service + ptero_list_incidents, ptero_get_incident, ptero_update_incident",
+              "Fingerprint dedup, state machine, evidence rows, relationships, notes; survive restarts"
+            ],
+            [
+              "AI change history",
+              "IMPLEMENTED",
+              "change ledger + ptero_get_change_history, /ui/changes, ptero_compare_known_good",
+              "Before/after hashes, actors, incident links, git deploys, \"what changed before this started\""
+            ],
+            [
+              "Self-healing",
+              "IMPLEMENTED",
+              "planner + executor + rollback + policy/approvals",
+              "LOW may auto-approve; MEDIUM+ needs approval; CRITICAL never automated"
+            ],
+            [
+              "Proactive monitoring",
+              "IMPLEMENTED",
+              "monitor + scheduler (health_scan, diagnose_scope, anomaly_scan, backup_check, dependency_audit, retention_prune)",
+              "Deterministic first; incidents only when warranted"
+            ],
+            [
+              "Scheduled AI diagnostics",
+              "IMPLEMENTED",
+              "scheduler + ptero_list_scheduler_jobs, ptero_run_scheduler_job",
+              "Deterministic analyzers on schedule; the LLM is the caller when it wants more"
+            ],
+            [
+              "AI remediation",
+              "IMPLEMENTED",
+              "ptero_propose_remediation, ptero_execute_remediation, ptero_rollback_remediation, ptero_simulate_remediation, ptero_canary_remediate",
+              "Dry-run, blast radius, effectiveness stats, transactional execution"
+            ],
+            [
+              "Approval workflow",
+              "IMPLEMENTED",
+              "approvals service + ptero_approve_action",
+              "proposed → approved/rejected/expired/executed, deny-wins, expiry, full audit"
+            ],
+            [
+              "Application-aware troubleshooting",
+              "IMPLEMENTED",
+              "profiles + diagnosis + tests + debug context",
+              "Paper/Node/Python/etc. fatal signatures, ready markers, config locations, diagnostic commands"
+            ],
+            [
+              "Multi-server incident investigation",
+              "IMPLEMENTED",
+              "ptero_investigate_incident",
+              "Scope: server, node, panel, group; shared failure domains detected before any action"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Beyond the matrix (PteroOps-specific)"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Capability",
+            "Delivered by"
+          ],
+          "rows": [
+            [
+              "Cross-server incident correlation",
+              "ptero_investigate_incident (parent/child incidents)"
+            ],
+            [
+              "Configuration drift across groups",
+              "ptero_compare_server_group"
+            ],
+            [
+              "Blast-radius analysis",
+              "ptero_propose_remediation (plan.blastRadius)"
+            ],
+            [
+              "Remediation simulator",
+              "ptero_simulate_remediation"
+            ],
+            [
+              "Canary remediation",
+              "ptero_canary_remediate"
+            ],
+            [
+              "Remediation effectiveness statistics",
+              "ptero_remediation_stats"
+            ],
+            [
+              "Known-good state diff",
+              "ptero_compare_known_good"
+            ],
+            [
+              "Disk exhaustion forecasting",
+              "ptero_get_metrics + anomaly_scan job"
+            ],
+            [
+              "Baseline anomaly hints",
+              "ptero_get_metrics + anomaly_scan job"
+            ],
+            [
+              "Read-only web console",
+              "GET /ui"
+            ],
+            [
+              "Compliance audit export",
+              "ptero_export_audit"
+            ],
+            [
+              "Demo transcript generator",
+              "npm run demo"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Not built (and why)"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Capability",
+            "Reason"
+          ],
+          "rows": [
+            [
+              "Destructive admin verbs (delete server, wipe filesystem)",
+              "Deliberately excluded: CRITICAL risk, no safe automation path in an AI surface"
+            ],
+            [
+              "Hosted multi-tenant control plane",
+              "Infrastructure parts are ready (tenant scoping, PostgreSQL, Redis locks); the hosted product itself is out of this repository's scope"
+            ],
+            [
+              "Kafka / Kubernetes orchestration",
+              "The project's scope discipline: not justified for a single-service MCP server; deployment manifests are provided instead"
+            ],
+            [
+              "Black-box ML models",
+              "Deterministic, explainable analysis only; confidence is always evidence-derived"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "configuration",
+      "title": "Configuration Reference",
+      "summary": "PteroOps reads configuration from (in order of precedence):",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "PteroOps reads configuration from (in order of precedence):"
+        },
+        {
+          "type": "steps",
+          "items": [
+            "CLI flags (--config <path>, --transport stdio|http)",
+            "Environment variables (see table below)",
+            "Config file: pteroops.config.yaml / .yml / .json (or PTEROOPS_CONFIG path)",
+            "Built-in defaults Config file values may reference environment variables with ${VAR} (expanded at load time; missing variables are an error, never silently empty)."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Minimal configuration"
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "text": "panels: production: url: https://panel.example.com clientKey: ${PTERO_PROD_CLIENT_KEY} applicationKey: ${PTERO_PROD_APP_KEY}"
+        },
+        {
+          "type": "paragraph",
+          "text": "One key is enough. clientKey (ptlc_*) enables server/console/file/power/remediation tools; applicationKey (ptla_*) enables panel administration tools (nodes, users, eggs, all servers). Both together give the full surface. A tool the keys cannot support is not exposed."
+        },
+        {
+          "type": "heading",
+          "text": "Full configuration example"
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "text": "# pteroops.config.yaml\ntenant: local\n\n# single-tenant default; see multi-tenant section panels: production: url: https://panel.example.com clientKey: ${PTERO_PROD_CLIENT_KEY} applicationKey: ${PTERO_PROD_APP_KEY} timeoutMs: 15000\n\n# per-request timeout maxRetries: 3\n\n# GET-only retries staging: url: https://staging.example.com clientKey: ${PTERO_STAGING_CLIENT_KEY} defaultPanel: production groups:\n\n# server groups for drift detection + canary remediation minecraft: [\"production/*\"] web: [\"staging/*\", \"production/web-*\"] schedules:\n\n# proactive deterministic jobs (see below)\n\n- { name: nightly-audit, kind: dependency_audit, every: 24h, scope: [\"*\"] } - { name: disk-forecast, kind: anomaly_scan, every: 6h, scope: [\"production/*\"] } - { name: nightly-prune, kind: retention_prune, every: 24h, scope: [\"*\"] }\n# kinds: health_scan | diagnose_scope | dependency_audit | backup_check | anomaly_scan | retention_prune storage: driver: sqlite\n\n# sqlite | postgres dataDir: ./data\n\n# SQLite + snapshots live here (volume in Docker)\n\n# postgresUrl: postgres://user:pass@host:5432/pteroops\n\n# redisUrl: redis://127.0.0.1:6379\n\n# distributed locks for scheduler/monitor (multi-instance) retention: preset: default\n\n# default | compliance | custom auditDays: 0\n\n# 0 = keep forever changesDays: 0 resolvedIncidentDays: 0 console: persist: true\n\n# store console lines retentionHours: 168\n\n# 7 days maxEventsPerServer: 200000\n\n# hard cap per server (oldest pruned) captureWarnAndAbove: false\n\n# if true, only warn+ lines are stored backfillOnConnect: true\n\n# store wings-provided history lines monitoring: enabled: true intervalSeconds: 30\n\n# polling cadence (avoid API spam) serverListCacheSeconds: 300 concurrency: 4\n\n# parallel resource polls metricsRetentionHours: 72 processEventsRetentionDays: 30 diagnostics: defaultWindowMinutes: 30 maxEventsPerAnalysis: 5000 bundleCacheSeconds: 60 remediation: healthTimeoutSeconds: 300\n\n# how long to wait for health after a change healthPollSeconds: 10 stabilizationSeconds: 60\n\n# health must stay OK this long before commit requireFreshBackupMinutes: 0\n\n# >0: auto-create a preflight backup for HIGH-risk plans maxActionsPerPlan: 10 snapshotMaxBytes: 262144\n\n# file snapshots are skipped above this size snapshotRetentionDays: 30 policy: protectedPaths: [\".env\", \"*.pem\", \"*.key\", \"id_rsa*\", \"*.p12\", \"*.pfx\"] blockedCommands: [\"^rm -rf /\", \"^mkfs\", \"^dd if=\", \"^shutdown\", \"^reboot\", \"^:(){\"] allowedCommands: []\n\n# empty = allow all not blocked allowedServers: []\n\n# empty = all configured servers; supports globs maxRestartsPerHour: 5 maxFileSizeBytes: 2000000 networkProbeAllowed: false\n\n# opt in to TCP/HTTP reachability probes networkProbeTargets: []\n\n# host:port entries; when set, probes use ONLY these approval: autoApprove: [start_server, create_backup, restart_after_verified_crash] requireApproval: [file_write, dependency_update, git_deploy, git_rollback, restore_backup, kill_server, database_modification, startup_variable_change] deny: [delete_server, wipe_filesystem] defaultExpiryMinutes: 120 maintenanceWindows: - name: business-hours servers: [\"production/*\"] denyAutomation: [\"09:00-18:00\"] - name: nightly-automation servers: [\"*\"] allowAutoLowRisk: [\"02:00-05:00\"] emergencyOverride: false\n\n# when true, allows configured emergency bypasses (logged loudly) git: enabled: false\n\n# reserved; git tools work without it repositories: {}\n\n# optional server → path mapping tokens:\n\n# enables commit history/compare over the provider API github: ${GITHUB_TOKEN}\n\n# gitlab: ${GITLAB_TOKEN} apiBase: {}\n\n# self-hosted GitLab: { gitlab: https://gitlab.example.com } http: enabled: false\n\n# also enabled by --transport http host: 127.0.0.1 port: 8080 authToken: ${PTEROOPS_HTTP_TOKEN}\n\n# required for non-loopback binding exposeMetrics: true\n\n# /metrics endpoint log: level: info\n\n# debug | info | warn | error pretty: false\n\n# human-readable logs (dev only) redaction: extraPatterns: []\n\n# additional regexes to redact extraSecrets: []\n\n# additional literal values to redact"
+        },
+        {
+          "type": "heading",
+          "text": "Environment variables"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Variable",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "PTEROOPS_CONFIG",
+              "Path to config file"
+            ],
+            [
+              "PTERO_PANELS_JSON",
+              "Full panels map as JSON (alternative to file config)"
+            ],
+            [
+              "PTERO_PANEL_<NAME>_URL",
+              "Panel URL (env bootstrap; <NAME> uppercased, non-alphanumeric → _)"
+            ],
+            [
+              "PTERO_PANEL_<NAME>_CLIENT_KEY",
+              "Client API key for <NAME>"
+            ],
+            [
+              "PTERO_PANEL_<NAME>_APPLICATION_KEY",
+              "Application API key for <NAME>"
+            ],
+            [
+              "PTERO_DEFAULT_PANEL",
+              "Default panel name"
+            ],
+            [
+              "PTERO_TENANT",
+              "Tenant id (default local)"
+            ],
+            [
+              "PTERO_DATA_DIR",
+              "Data directory (default ./data)"
+            ],
+            [
+              "PTERO_LOG_LEVEL",
+              "Log level"
+            ],
+            [
+              "PTERO_LOG_PRETTY",
+              "1 for pretty logs"
+            ],
+            [
+              "PTERO_HTTP_ENABLED / PTERO_HTTP_HOST / PTERO_HTTP_PORT",
+              "HTTP transport"
+            ],
+            [
+              "PTERO_HTTP_TOKEN",
+              "Bearer token required on HTTP transport (non-loopback)"
+            ],
+            [
+              "PTERO_MONITORING_ENABLED / PTERO_MONITORING_INTERVAL",
+              "Monitoring loop"
+            ],
+            [
+              "PTERO_CONSOLE_RETENTION_HOURS / PTERO_CONSOLE_PERSIST",
+              "Console retention"
+            ],
+            [
+              "PTERO_DATABASE_DRIVER / PTERO_DATABASE_URL",
+              "PostgreSQL storage (postgres + connection URL)"
+            ],
+            [
+              "PTERO_REDIS_URL",
+              "Redis URL for distributed scheduler/monitor locks"
+            ],
+            [
+              "PTERO_GIT_GITHUB_TOKEN / PTERO_GIT_GITLAB_TOKEN",
+              "Provider tokens for commit history"
+            ],
+            [
+              "PTERO_GIT_GITHUB_API_BASE / PTERO_GIT_GITLAB_API_BASE",
+              "Provider API base overrides"
+            ],
+            [
+              "PTERO_EMERGENCY_OVERRIDE",
+              "1 to allow configured emergency bypasses"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Example env-only bootstrap:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "export PTERO_PANEL_PROD_URL=https://panel.example.com\nexport PTERO_PANEL_PROD_CLIENT_KEY=ptlc_xxxxxxxx\nexport PTERO_PANEL_PROD_APPLICATION_KEY=ptla_xxxxxxxx"
+        },
+        {
+          "type": "heading",
+          "text": "Scheduled jobs (schedules)"
+        },
+        {
+          "type": "paragraph",
+          "text": "PteroOps-internal deterministic jobs, independent of Pterodactyl cron schedules. Each entry:"
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "text": "schedules: - name: nightly-audit\n\n# unique name (id is derived from it) kind: dependency_audit\n\n# see kinds below every: 24h\n\n# 30m, 6h, 1d, 1w … (bare numbers are minutes) scope: [\"*\"]\n\n# glob patterns over \"panel/serverId\", \"tenant/panel/serverId\" or \"serverId\" enabled:\n\ntrue"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Kind",
+            "What it does",
+            "Incidents opened"
+          ],
+          "rows": [
+            [
+              "health_scan",
+              "Health assessment of every server in scope",
+              "unhealthy / crash_loop (fingerprint-deduplicated)"
+            ],
+            [
+              "diagnose_scope",
+              "Full diagnosis for unhealthy servers only",
+              "via the diagnostic engine"
+            ],
+            [
+              "dependency_audit",
+              "Dependency analysis per server",
+              "error-level issues (e.g. duplicate plugins/mods)"
+            ],
+            [
+              "backup_check",
+              "Backup coverage and age",
+              "\"no usable backup exists\""
+            ],
+            [
+              "anomaly_scan",
+              "Baselines update + disk forecast",
+              "anomalies ≥1.8× baseline; disk exhaustion <3 days"
+            ],
+            [
+              "retention_prune",
+              "Console/metrics/process-events/snapshot pruning",
+              "-"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Run one immediately with the ptero_run_scheduler_job tool; inspect results with ptero_list_scheduler_jobs."
+        },
+        {
+          "type": "heading",
+          "text": "Groups (groups) Named sets of servers matched by glob patterns."
+        },
+        {
+          "type": "paragraph",
+          "text": "Used by: - ptero_compare_server_group (configuration drift detection)"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "ptero_canary_remediate (canary-then-propose for the rest of the group)"
+          ]
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "text": "groups: minecraft: [\"production/survival\", \"production/creative\", \"staging/mc-*\"]"
+        },
+        {
+          "type": "heading",
+          "text": "Remediation settings (remediation)"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Key",
+            "Default",
+            "Meaning"
+          ],
+          "rows": [
+            [
+              "healthTimeoutSeconds",
+              "300",
+              "Total time to wait for healthy after a change"
+            ],
+            [
+              "healthPollSeconds",
+              "10",
+              "Poll interval during verification"
+            ],
+            [
+              "stabilizationSeconds",
+              "60",
+              "Health must stay healthy/degraded this long before commit"
+            ],
+            [
+              "requireFreshBackupMinutes",
+              "0",
+              ">0: HIGH/CRITICAL plans auto-create a backup if none is newer"
+            ],
+            [
+              "maxActionsPerPlan",
+              "10",
+              "Safety cap on plan size"
+            ],
+            [
+              "snapshotMaxBytes",
+              "262144",
+              "Files larger than this are not content-snapshotted (rollback refuses honestly)"
+            ],
+            [
+              "snapshotRetentionDays",
+              "30",
+              "Snapshot pruning age"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Network probing"
+        },
+        {
+          "type": "paragraph",
+          "text": "Reachability checks are off by default (policy.networkProbeAllowed: false). When enabled, PteroOps only probes: 1. the server's own allocation addresses (never 0.0.0.0/loopback), or 2. exactly the policy.networkProbeTargets entries (host:port) when configured. It never scans arbitrary hosts from tool input."
+        },
+        {
+          "type": "heading",
+          "text": "Multi-tenant configuration"
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "text": "tenants: acme: panels: [production, staging] globex: panels: [globex-main]\npanels: production: { url: ..., clientKey: ${ACME_PROD_KEY} } staging: { url: ..., clientKey: ${ACME_STAGING_KEY} } globex-main: { url: ..., clientKey: ${GLOBEX_KEY} }"
+        },
+        {
+          "type": "paragraph",
+          "text": "Every record is stored with its tenant; repositories enforce isolation."
+        },
+        {
+          "type": "heading",
+          "text": "Storage backends"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Driver",
+            "When",
+            "Notes"
+          ],
+          "rows": [
+            [
+              "sqlite (default)",
+              "Single instance, laptop, small hosts",
+              "Zero setup; single-writer; files live in dataDir"
+            ],
+            [
+              "postgres",
+              "Multi-instance or hosted deployments",
+              "Set storage.driver: postgres + storage.postgresUrl (or PTERO_DATABASE_URL); migrations run automatically and are dialect-specific"
+            ],
+            [
+              "redisUrl",
+              "Multi-instance",
+              "Optional; scheduler and monitor take distributed locks so only one instance runs each job/tick. Without it, locks are in-process only."
+            ]
+          ]
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "text": "storage: driver: postgres postgresUrl: postgres://pteroops:secret@db.internal:5432/pteroops redisUrl: redis://cache.internal:6379"
+        },
+        {
+          "type": "paragraph",
+          "text": "Multi-instance checklist: PostgreSQL driver + Redis URL + at least one HTTP instance with PTERO_HTTP_TOKEN. Every instance runs the same config; locks prevent duplicate monitoring and scheduled jobs."
+        },
+        {
+          "type": "heading",
+          "text": "Retention presets"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Preset",
+            "Behavior"
+          ],
+          "rows": [
+            [
+              "default",
+              "Console (7d), metric samples (72h) and process events (30d) are pruned; incidents, changes and audit are kept forever"
+            ],
+            [
+              "compliance",
+              "Nothing security-relevant is pruned: audit/changes/resolved-incident retention is forced to \"forever\" regardless of the day values"
+            ],
+            [
+              "custom",
+              "Uses your auditDays / changesDays / resolvedIncidentDays values (0 = forever); pruning runs in the retention_prune scheduled job"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Compliance export lives in the ptero_export_audit tool (JSON or CSV, bounded, redacted)."
+        },
+        {
+          "type": "heading",
+          "text": "Git provider tokens"
+        },
+        {
+          "type": "paragraph",
+          "text": "Commit history and revision comparison use the GitHub/GitLab APIs. Configure tokens when the server consoles cannot run shell commands:"
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "text": "git: tokens: github: ${GITHUB_TOKEN}\n\n# fine-grained read-only token is enough gitlab: ${GITLAB_TOKEN} apiBase: {}\n\n# self-hosted GitLab only"
+        },
+        {
+          "type": "paragraph",
+          "text": "Tokens are redacted from all outputs; a repository remote with embedded credentials is returned without the userinfo part."
+        },
+        {
+          "type": "heading",
+          "text": "Secrets handling"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Prefer ${ENV} references or env bootstrap; never commit real keys.",
+            "All configured key values are registered with the redaction engine at startup, so they cannot leak accidentally through logs, errors, MCP responses, audit records or incidents.",
+            "The HTTP transport requires authToken when bound to a non-loopback interface.",
+            "Git remote URLs are returned with credentials stripped."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Validation Config is validated with zod at load."
+        },
+        {
+          "type": "paragraph",
+          "text": "Common errors:"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Symptom",
+            "Cause"
+          ],
+          "rows": [
+            [
+              "ConfigError: panels.production.url must be a valid URL",
+              "missing scheme"
+            ],
+            [
+              "ConfigError: at least one of clientKey/applicationKey required",
+              "panel without keys"
+            ],
+            [
+              "ConfigError: environment variable PTERO_X is not set",
+              "${PTERO_X} referenced but unset"
+            ],
+            [
+              "defaultPanel does not match any configured panel",
+              "typo in panel name"
+            ],
+            [
+              "http.authToken is required when the HTTP transport binds to a non-loopback address",
+              "bind 0.0.0.0 without token"
+            ],
+            [
+              "ConfigError: Invalid duration for every",
+              "schedule interval without a unit (use 30m, 6h, 1d)"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "demo-transcript",
+      "title": "PteroOps demo transcript (generated) > Generated by npm run demo.",
+      "summary": "Scenario: a Paper 1.21.4 server crash-looping",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Scenario: a Paper 1.21.4 server crash-looping"
+        },
+        {
+          "type": "quote",
+          "text": "with OutOfMemoryError after a plugin update, investigated end-to-end through the MCP API."
+        },
+        {
+          "type": "heading",
+          "text": "ptero_get_capabilities"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{ \"defaultPanel\": \"production\", \"panels\": [ { \"name\": \"production\", \"tenant\": \"local\", \"url\": \"http://127.0.0.1:55259\", \"modes\": [ \"client\" ], \"warnings\": [], \"capabilities\": [ \"client.allocations\", \"client.backups\", \"client.console.read\", \"client.console.write\", \"client.databases\", \"client.files.read\", \"client.files.write\", \"client.power\", \"client.schedules\", \"client.server.read\", \"client.users.read\" ], \"hasClientApi\": true, \"hasApplicationApi\": false } ], \"registeredTools\": [ \"ptero_get_capabilities\", \"ptero_list_servers\", \"ptero_get_server\", \"ptero_get_startup\", \"ptero_get_metrics\", \"ptero_get_health\", \"ptero_run_health_check\", \"ptero_console_query\", \"ptero_console_watch\", \"ptero_analyze_logs\", \"ptero_send_command\", \"ptero_power_action\", \"ptero_list_files\", \"ptero_read_file\", \"ptero_write_patch\", \"ptero_detect_application\", \"ptero_analyze_dependencies\", \"ptero_list_incidents\", \"ptero_get_incident\", \"ptero_update_incident\", \"ptero_get_change_history\", \"ptero_diagnose\", \"ptero_get_risk\", \"ptero_get_policy\", \"ptero_list_backups\", \"ptero_create_backup\", \"ptero_backup_status\", \"ptero_list_databases\", \"ptero_manage_database\", \"ptero_list_schedules\", \"ptero_manage_schedule\", \"ptero_list_allocations\", \"ptero_manage_allocation\", \"ptero_list_subusers\", \"ptero_manage_subuser\", \"ptero_set_startup_variable\", \"ptero_propose_remediation\", \"ptero_approve_action\", \"ptero_execute_remediation\", \"ptero_rollback_remediation\", \"ptero_simulate_remediation\", \"ptero_canary_remediate\", \"ptero_run_tests\", \"ptero_remediation_stats\", \"ptero_git_status\", \"ptero_git_deploy\", \"ptero_git_rollback\", \"ptero_git_history\", \"ptero_get_topology\", \"ptero_network_diagnose\", \"ptero_investigate_incident\", \"ptero_compare_known_good\", \"ptero_compare_server_group\", \"ptero_query_audit\", \"ptero_export_audit\", \"ptero_list_scheduler_jobs\", \"ptero_run_scheduler_job\", \"ptero_debug_context\", \"ptero_search_files\", \"ptero_validate_config\" ], \"policy\": { \"allowedServers\": [], \"protectedPaths\": [ \".env\", \"*.pem\", \"*.key\", \"id_rsa*\", \"*.p12\", \"*.pfx\" ], \"blockedCommandPatterns\": [ \"^rm\\\\s+-rf\\\\s+/\", \"^mkfs\", \"^dd\\\\s+if=\", \"^shutdown\", \"^reboot\", \"^:(){\" ], \"allowedCommandPatterns\": [], \"allowAllCommandsUnlessBlocked\": true, \"maxRestartsPerHour\": 5, \"maxFileSizeBytes\": 2000000, \"autoApprove\": [ \"start_server\", \"create_backup\", \"restart_after_verified_crash\" ], \"requireApproval\": [ \"file_write\", \"dependency_update\", \"git_deploy\", \"git_rollback\", \"restore_backup\", \"kill_server\", \"database_modification\", \"startup_variable_change\" ], \"deny\": [ \"delete_server\", \"wipe_filesystem\" ], \"maintenanceWindows\": [], \"emergencyOverride\": false }\n}"
+        },
+        {
+          "type": "heading",
+          "text": "ptero_get_health"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{ \"server\": \"production/survival\", \"ref\": { \"tenant\": \"local\", \"panel\": \"production\", \"serverId\": \"survival\" }, \"status\": \"crash_loop\", \"score\": 20, \"checks\": [ { \"name\": \"process-state\", \"status\": \"ok\", \"detail\": \"process is starting\" }, { \"name\": \"memory-pressure\", \"status\": \"warn\", \"detail\": \"memory at 95.2% of limit (1.9 GB / 2.0 GB)\" }, { \"name\": \"disk-pressure\", \"status\": \"ok\", \"detail\": \"disk at 50.0% of allocation (5.0 GB / 10.0 GB)\" }, { \"name\": \"cpu-usage\", \"status\": \"unknown\", \"detail\": \"cpu metrics unavailable\" }, { \"name\": \"error-rate\", \"status\": \"ok\", \"detail\": \"3 error/fatal lines in 10m 0s (0.3/min)\" }, { \"name\": \"restart-frequency\", \"status\": \"fail\", \"detail\": \"3 short-lived process exits in 15m 0s\" }, { \"name\": \"ready-marker\", \"status\": \"ok\", \"detail\": \"application ready marker observed\" } ], \"explanation\": \"Survival: crash_loop, restart-frequency: 3 short-lived process exits in 15m 0s, warnings: memory-pressure\", \"evidence\": [ \"3 process starts within the last 15m 0s\", \"3 exits with a runtime shorter than 10m 0s\", \"average runtime between crashes: 30s\" ], \"assessedAt\": 1790630973525\n}"
+        },
+        {
+          "type": "heading",
+          "text": "ptero_analyze_logs"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{ \"server\": \"production/survival\", \"windowMinutes\": 60, \"summary\": \"12 console events over 10m 30s; 0 errors, 3 fatal, 0 warnings; top issue: java.lang.OutOfMemoryError ×3; 1 start markers, 3 exit/crash markers; patterns: oom_java\", \"bySeverity\": { \"debug\": 0, \"info\": 9, \"warn\": 0, \"error\": 0, \"fatal\": 3 }, \"totalEvents\": 12, \"issues\": [ { \"fingerprint\": \"2503d2d6c009a43e\", \"exceptionType\": \"java.lang.OutOfMemoryError\", \"severity\": \"fatal\", \"subsystem\": \"memory\", \"count\": 3, \"firstSeen\": 1790630493500, \"lastSeen\": 1790630853500, \"sample\": \"java.lang.OutOfMemoryError: Java heap space\", \"patternIds\": [ \"oom_java\" ], \"incidentId\": null } ], \"stackTraces\": [ { \"fingerprint\": \"2503d2d6c009a43e\", \"header\": \"java.lang.OutOfMemoryError: Java heap space\", \"context\": [ \"\\tat net.minecraft.world.level.chunk.LevelChunkSection.recalcBlockCounts(LevelChunkSection.java:1)\", \"\\tat net.minecraft.world.level.chunk.LevelChunkSection.recalcBlockCounts(LevelChunkSection.java:1)\", \"\\tat net.minecraft.world.level.chunk.LevelChunkSection.recalcBlockCounts(LevelChunkSection.java:1)\" ], \"count\": 3, \"firstSeen\": 1790630493500, \"lastSeen\": 1790630853500 } ], \"patterns\": [ { \"id\": \"oom_java\", \"label\": \"Java heap exhaustion (OutOfMemoryError)\", \"severity\": \"fatal\", \"count\": 3, \"firstSeen\": 1790630493500, \"lastSeen\": 1790630853500, \"sample\": \"java.lang.OutOfMemoryError: Java heap space\", \"commonCauses\": [ \"Heap (-Xmx) too small for the current workload\", \"Memory leak in the application or a plugin/mod\", \"Sudden workload spike (players, chunks, queue backlog)\" ], \"recommendedActions\": [ { \"action\": \"startup_variable_change\", \"description\": \"Increase the memory limit or JVM heap settings\" }, { \"action\": \"file_write\", \"description\": \"Reduce memory-heavy configuration (view distance, plugins)\" } ] } ], \"lifecycle\": [ { \"ts\": 1790630258500, \"kind\": \"started\", \"detail\": \"Server marked as running\" }, { \"ts\": 1790630268500, \"kind\": \"ready\", \"detail\": \"Done (14.512s)! For help, type \\\"help\\\"\" }, { \"ts\": 1790630523500, \"kind\": \"exited\", \"detail\": \"Server marked as offline\" }, { \"ts\": 1790630703500, \"kind\": \"exited\", \"detail\": \"Server marked as offline\" }, { \"ts\": 1790630883500, \"kind\": \"exited\", \"detail\": \"Server marked as offline\" } ], \"truncated\": false, \"consoleEventsInspected\": 12, \"availablePatternIds\": [ \"oom_java\", \"oom_system\", \"segfault\", \"process_exit\", \"port_bind\", \"db_conn\", \"auth_fail\", \"permission\", \"disk_full\", \"rate_limit\", \"module_missing\", \"config_invalid\", \"conn_fail\", \"tls\", \"dependency_incompat\" ]\n}"
+        },
+        {
+          "type": "heading",
+          "text": "ptero_detect_application"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{ \"server\": \"production/survival\", \"detection\": { \"runtime\": \"java\", \"application\": \"minecraft\", \"distribution\": \"bukkit-family\", \"version\": \"1.21.4\", \"confidence\": 0.98, \"evidence\": [ { \"source\": \"file\", \"detail\": \"server.properties present\" }, { \"source\": \"file\", \"detail\": \"2 entries in plugins/\" }, { \"source\": \"file\", \"detail\": \"2 entries in mods/\" }, { \"source\": \"console\", \"detail\": \"reported server version 1.21.4\" }, { \"source\": \"console\", \"detail\": \"minecraft startup logs observed\" }, { \"source\": \"console\", \"detail\": \"minecraft runtime classes in console\" }, { \"source\": \"startup\", \"detail\": \"startup command runs a JVM\" }, { \"source\": \"file\", \"detail\": \"jar file present: server.jar\" }, { \"source\": \"docker\", \"detail\": \"docker image ghcr.io/pterodactyl/yolks:java_21\" } ], \"profileId\": \"minecraft/bukkit-family\", \"detectedAt\": 1790630973557 }, \"profile\": { \"id\": \"minecraft/bukkit-family\", \"displayName\": \"Minecraft (Bukkit family)\", \"expectedPorts\": [ { \"port\": 25565, \"protocol\": \"tcp\", \"purpose\": \"game traffic\" } ], \"gracefulStopCommand\": \"stop\", \"configLocations\": [ \"server.properties\", \"bukkit.yml\", \"spigot.yml\", \"paper.yml\", \"config/paper-global.yml\", \"config/paper-world-defaults.yml\", \"velocity.toml\", \"config.yml\" ], \"dependencyManifests\": [ \"plugins/\", \"mods/\" ], \"diagnosticCommands\": [ \"plugins\", \"version\", \"tps\" ], \"commonFailureModes\": [ \"Plugin/mod update incompatible with server version\", \"Heap exhaustion with many plugins or large view distance\", \"World corruption after unclean shutdown\", \"Port conflict after double start\" ] }\n}"
+        },
+        {
+          "type": "heading",
+          "text": "ptero_get_change_history"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{ \"server\": \"production/survival\", \"around\": \"2026-09-28T21:21:33.500Z\", \"windowMs\": 900000, \"changes\": [ { \"id\": \"chg_mulrg5s5-5dcc02b771fd\", \"server\": \"production/survival\", \"ts\": 1790630253500, \"actor\": \"operator\", \"origin\": \"mcp:git_deploy\", \"action\": \"file_write\", \"target\": \"/plugins/EssentialsX.jar\", \"beforeHash\": \"1111111111111111\", \"afterHash\": \"2222222222222222\", \"incidentId\": null, \"reason\": \"plugin update\", \"risk\": \"MEDIUM\", \"result\": \"success\" } ]\n}"
+        },
+        {
+          "type": "heading",
+          "text": "ptero_diagnose"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{ \"ref\": { \"tenant\": \"local\", \"panel\": \"production\", \"serverId\": \"survival\" }, \"generatedAt\": 1790630973559, \"serverName\": \"Survival\", \"state\": \"starting\", \"application\": { \"runtime\": \"java\", \"application\": \"minecraft\", \"distribution\": \"bukkit-family\", \"version\": \"1.21.4\", \"confidence\": 0.98, \"evidence\": [ { \"source\": \"file\", \"detail\": \"server.properties present\" }, { \"source\": \"file\", \"detail\": \"2 entries in plugins/\" }, { \"source\": \"file\", \"detail\": \"2 entries in mods/\" }, { \"source\": \"console\", \"detail\": \"reported server version 1.21.4\" }, { \"source\": \"console\", \"detail\": \"minecraft startup logs observed\" }, { \"source\": \"console\", \"detail\": \"minecraft runtime classes in console\" }, { \"source\": \"startup\", \"detail\": \"startup command runs a JVM\" }, { \"source\": \"file\", \"detail\": \"jar file present: server.jar\" }, { \"source\": \"docker\", \"detail\": \"docker image ghcr.io/pterodactyl/yolks:java_21\" } ], \"profileId\": \"minecraft/bukkit-family\", \"detectedAt\": 1790630973561 }, \"health\": { \"ref\": { \"tenant\": \"local\", \"panel\": \"production\", \"serverId\": \"survival\" }, \"status\": \"crash_loop\", \"score\": 20, \"checks\": [ { \"name\": \"process-state\", \"status\": \"ok\", \"detail\": \"process is starting\" }, { \"name\": \"memory-pressure\", \"status\": \"warn\", \"detail\": \"memory at 95.2% of limit (1.9 GB / 2.0 GB)\" }, { \"name\": \"disk-pressure\", \"status\": \"ok\", \"detail\": \"disk at 50.0% of allocation (5.0 GB / 10.0 GB)\" }, { \"name\": \"cpu-usage\", \"status\": \"unknown\", \"detail\": \"cpu metrics unavailable\" }, { \"name\": \"error-rate\", \"status\": \"ok\", \"detail\": \"3 error/fatal lines in 10m 0s (0.3/min)\" }, { \"name\": \"restart-frequency\", \"status\": \"fail\", \"detail\": \"3 short-lived process exits in 15m 0s\" }, { \"name\": \"ready-marker\", \"status\": \"ok\", \"detail\": \"application ready marker observed\" } ], \"explanation\": \"Survival: crash_loop, restart-frequency: 3 short-lived process exits in 15m 0s, warnings: memory-pressure\", \"evidence\": [ \"3 process starts within the last 15m 0s\", \"3 exits with a runtime shorter than 10m 0s\", \"average runtime between crashes: 30s\" ], \"assessedAt\": 1790630973559 }, \"summary\": \"Survival is starting and appears to be crash-looping. Detected minecraft/bukkit-family 1.21.4 (confidence 0.98). Most probable cause: Java heap exhaustion (OutOfMemoryError) (confidence 0.9). 12 console events over 10m 30s; 0 errors, 3 fatal, 0 warnings; top issue: java.lang.OutOfMemoryError ×3; 1 start markers, 3 exit/crash markers; patterns: oom_java Incident: inc_mulrg5tx-6ad3eb479288.\", \"observedFacts\": [ \"process state: starting\", \"uptime: 30s\", \"memory: 1950 MB of 2048 MB (95.2%)\", \"disk: 5120 MB of 10240 MB (50.0%)\", \"application: minecraft/bukkit-family 1.21.4 (confidence 0.98)\", \"12 console events over 10m 30s; 0 errors, 3 fatal, 0 warnings; top issue: java.lang.OutOfMemoryError ×3; 1 start markers, 3 exit/crash ma\n… (truncated for readability)"
+        },
+        {
+          "type": "heading",
+          "text": "ptero_debug_context"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{ \"server\": \"production/survival\", \"windowMinutes\": 60, \"exceptions\": [ { \"exceptionType\": \"java.lang.OutOfMemoryError\", \"count\": 3, \"sample\": \"java.lang.OutOfMemoryError: Java heap space\" } ], \"snippets\": [ { \"source\": \"stack-trace\", \"file\": \"LevelChunkSection\", \"line\": 1, \"symbol\": \"net.minecraft.world.level.chunk.LevelChunkSection.recalcBlockCounts\", \"resolvedPath\": \"/LevelChunkSection\", \"from\": 1, \"to\": 2, \"snippet\": \" 1 | server-port=25565\\n 2 | max-players=20\", \"note\": null }, { \"source\": \"stack-trace\", \"file\": \"LevelChunkSection\", \"line\": 1, \"symbol\": \"net.minecraft.world.level.chunk.LevelChunkSection.recalcBlockCounts\", \"resolvedPath\": \"/LevelChunkSection\", \"from\": 1, \"to\": 2, \"snippet\": \" 1 | server-port=25565\\n 2 | max-players=20\", \"note\": null }, { \"source\": \"stack-trace\", \"file\": \"LevelChunkSection\", \"line\": 1, \"symbol\": \"net.minecraft.world.level.chunk.LevelChunkSection.recalcBlockCounts\", \"resolvedPath\": \"/LevelChunkSection\", \"from\": 1, \"to\": 2, \"snippet\": \" 1 | server-port=25565\\n 2 | max-players=20\", \"note\": null } ], \"configValidation\": [ { \"file\": \"/server.properties\", \"status\": \"ok\", \"issues\": [] }, { \"file\": \"/config.yml\", \"status\": \"ok\", \"issues\": [] }, { \"file\": \"/config.yaml\", \"status\": \"ok\", \"issues\": [] }, { \"file\": \"/application.yml\", \"status\": \"ok\", \"issues\": [] }, { \"file\": \"/package.json\", \"status\": \"error\", \"issues\": [ \"invalid JSON: Unexpected token 's', \\\"server-por\\\"... is not valid JSON\" ] } ], \"hints\": [ \"/package.json does not parse: invalid JSON: Unexpected token 's', \\\"server-por\\\"... is not valid JSON\" ], \"searchedPaths\": [ \"/LevelChunkSection\" ], \"missingEvidence\": [], \"note\": \"snippets are bounded to a few lines around each frame; use ptero_read_file for full files and ptero_search_files to locate settings\"\n}"
+        }
+      ]
+    },
+    {
+      "slug": "getting-started",
+      "title": "Getting Started with",
+      "summary": "PteroOps (Complete Beginner's Guide) Never used an MCP server? Never touched a terminal? This page is for you. Follow it top to bottom and you will have PteroOps answering questions about your Pterodactyl servers in about 15 minutes. Every command is copy-paste ready. > Short version for experienced users: README.md → Quick start. ---",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "PteroOps (Complete Beginner's Guide) Never used an MCP server? Never touched a terminal? This page is for you. Follow it top to bottom and you will have PteroOps answering questions about your Pterodactyl servers in about 15 minutes. Every command is copy-paste ready. > Short version for experienced users: README.md → Quick start. ---"
+        },
+        {
+          "type": "heading",
+          "text": "Table of contents"
+        },
+        {
+          "type": "steps",
+          "items": [
+            "What is PteroOps? (in plain English)",
+            "What you need before you start",
+            "Step 1. Get your Pterodactyl API key",
+            "Step 2. Install Node.js",
+            "Step 3. Install PteroOps",
+            "Step 4. Test that it works",
+            "Step 5. Connect it to your AI app",
+            "Step 6. Your first conversations",
+            "Understanding what PteroOps tells you",
+            "Safety: what can it actually change?",
+            "Docker (optional)",
+            "Troubleshooting",
+            "FAQ ---"
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "1."
+        },
+        {
+          "type": "paragraph",
+          "text": "What is PteroOps? (in plain English) Pterodactyl is a game-server control panel: it starts and stops servers and shows you \"running\". PteroOps is a helper that lets an AI assistant (Claude, Cursor, …) actually understand those servers. Without PteroOps, an AI sees: \"server is running\". With PteroOps, the AI sees: > \"Paper 1.21.4, 41 plugins, memory at 93% of its limit, an OutOfMemoryError crashed the"
+        },
+        {
+          "type": "quote",
+          "text": "server 4 times in the last 15 minutes, and EssentialsX.jar was replaced 4 minutes before the first crash. Here is the evidence, my confidence is 0.84, and here is a fix with a rollback plan.\" You ask questions in normal language (\"why does the survival server keep restarting?\") and PteroOps gives the AI the facts it needs to answer properly, logs, resources, changes, crash history, instead of the AI guessing. Three things PteroOps will do for you:"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "You say",
+            "PteroOps does"
+          ],
+          "rows": [
+            [
+              "\"Something is wrong, figure it out\"",
+              "Investigates (read-only): logs, health, crash history, recent changes"
+            ],
+            [
+              "\"What changed before it broke?\"",
+              "Searches the change ledger for the minutes before the first error"
+            ],
+            [
+              "\"Fix it\"",
+              ""
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Proposes a fix with risk + rollback, asks for your approval, applies it, verifies health, rolls back automatically if it gets worse"
+        },
+        {
+          "type": "heading",
+          "text": "2."
+        },
+        {
+          "type": "paragraph",
+          "text": "What you need before you start"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Requirement",
+            "Why",
+            "Where to get it"
+          ],
+          "rows": [
+            [
+              "A Pterodactyl panel (v1.x, e.g. panel.yourhost.com)",
+              "That's what PteroOps manages",
+              "You already have this"
+            ],
+            [
+              "Either panel-admin access or a normal panel account",
+              "To create an API key",
+              "Next step"
+            ],
+            [
+              "Node.js 22 or newer",
+              "PteroOps runs on it",
+              "nodejs.org (https://nodejs.org), download the LTS installer"
+            ],
+            [
+              "An AI app that supports MCP",
+              "It talks to PteroOps",
+              "Claude Desktop, Claude Code, Cursor, VS Code Copilot, or any MCP client"
+            ],
+            [
+              "5 - 10 minutes",
+              "-",
+              "☕"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "You do not need: SSH access, database access, a domain, Docker, or any programming knowledge. ---"
+        },
+        {
+          "type": "heading",
+          "text": "Step"
+        },
+        {
+          "type": "steps",
+          "items": [
+            "Get your Pterodactyl API key PteroOps talks to Pterodactyl through an API key. There are two kinds and you can use either or both. Here is how to pick:"
+          ]
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Key",
+            "Looks like",
+            "Who can create it",
+            "What it can see/do"
+          ],
+          "rows": [
+            [
+              "Client key",
+              "ptlc_...",
+              "Anyone with a panel account",
+              "Only the servers that account can access. Can read logs/files, start/stop, send commands."
+            ],
+            [
+              "Application key",
+              "ptla_...",
+              "Panel administrators only",
+              "All servers, nodes, users, eggs."
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Recommendation: start with a client key (it is safe and enough for 90% of features). Add an application key later if you want the admin tools (nodes, all servers, users)."
+        },
+        {
+          "type": "heading",
+          "text": "If you are creating a Client key (most people)",
+          "level": 3
+        },
+        {
+          "type": "steps",
+          "items": [
+            "Log in to your panel, e.g. https://panel.yourhost.com.",
+            "Click your username/avatar, top-right → Account.",
+            "Open the API Credentials tab.",
+            "Click Create API Key.",
+            "Description: PteroOps (so you remember what it's for later).",
+            "Allowed IPs: leave empty (or add your computer's IP if your host requires it).",
+            "Click Create. Copy the key right now, the panel only shows it once. It starts with ptlc_.",
+            "If you have multiple servers on one account, that's fine, the key can see all of them."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "If you are creating an Application key (panel admins)",
+          "level": 3
+        },
+        {
+          "type": "steps",
+          "items": [
+            "Open the Admin area of the panel (often https://panel.yourhost.com/admin).",
+            "Go to Application API in the sidebar.",
+            "Click Create New Key.",
+            "Description: PteroOps. Permissions: tick the read boxes and the specific write boxes you want PteroOps to be allowed to use. If unsure, start with read-only. PteroOps will automatically hide every tool it cannot use.",
+            "Click Create. Copy the key now (starts with ptla_). > Keep these keys private. They are as powerful as a login. If you ever paste one somewhere"
+          ]
+        },
+        {
+          "type": "quote",
+          "text": "public, delete it in the same panel page and create a new one. ---"
+        },
+        {
+          "type": "heading",
+          "text": "Step 2."
+        },
+        {
+          "type": "paragraph",
+          "text": "Install PteroOps (one command) You do not need to install Node.js by hand, the installer checks it for you and tells you exactly what to do if it is missing (or installs it for you when asked). macOS / Linux, open a terminal and paste:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "curl -fsSL https://raw.githubusercontent.com/PotenFYR-Studios/PteroOps-MCP/main/scripts/install.sh | bash"
+        },
+        {
+          "type": "paragraph",
+          "text": "Windows, open PowerShell (press Win, type PowerShell, press Enter) and paste:"
+        },
+        {
+          "type": "code",
+          "language": "powershell",
+          "text": "irm https://raw.githubusercontent.com/PotenFYR-Studios/PteroOps-MCP/main/scripts/install.ps1 | iex"
+        },
+        {
+          "type": "paragraph",
+          "text": "The installer downloads PteroOps, builds it, puts a pteroops command on your PATH and prints the exact config block for Step 5. It takes about a minute. If Node.js is missing it points you at nodejs.org (https://nodejs.org); advanced users can pass PTEROOPS_INSTALL_NODE=1 (-InstallNode on Windows) to install it automatically. Where things live after installing:"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Platform",
+            "Command",
+            "App path (for Step 5)",
+            "Data (history, incidents)"
+          ],
+          "rows": [
+            [
+              "macOS / Linux",
+              "pteroops",
+              "~/.pteroops/app/dist/index.js",
+              "~/.pteroops/data"
+            ],
+            [
+              "Windows",
+              "pteroops",
+              "%LOCALAPPDATA%\\PteroOps\\app\\dist\\index.js",
+              "%LOCALAPPDATA%\\PteroOps\\data"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Prefer to install manually or read the script first? (click to expand) Read the installer before running it: ```bash curl -fsSL https://raw.githubusercontent.com/PotenFYR-Studios/PteroOps-MCP/main/scripts/install.sh | less ``` Or do it by hand, install [Node.js 22+](https://nodejs.org) first (`node --version` should say `v22.x` or higher), then: ```bash git clone https://github.com/PotenFYR-Studios/PteroOps-MCP.git cd PteroOps-MCP npm install npm run build ``` No `git`? Download the ZIP from the repository page, unzip it, then run `npm install` and `npm run build` in that folder. Remember the full path. Step 5 needs it. Full options (flags, offline installs, Docker, uninstall): [installation.md](installation.md). ### Optional: keep your keys in a config file PteroOps can read settings from a file instead of the environment. If you like that: ```bash # Linux/macOS (Windows:"
+        },
+        {
+          "type": "paragraph",
+          "text": "use the config example inside %LOCALAPPDATA%\\PteroOps\\app) cp ~/.pteroops/app/pteroops.config.example.yaml ~/.pteroops/pteroops.config.yaml"
+        },
+        {
+          "type": "code",
+          "language": "text",
+          "text": "Open it in any text editor, put your panel URL + key in, and point PteroOps at it with\n`PTEROOPS_CONFIG=~/.pteroops/pteroops.config.yaml`. The environment variables in Step 5 work just\nas well, pick whichever you prefer. ---\n## Step 4.\nTest that it works Before wiring up an AI, make sure PteroOps itself is happy. Replace the values below with your\nown panel URL and key, then run the whole block: **Linux / macOS:**\n```bash\nPTERO_PANEL_MY_URL=https://panel.yourhost.com \\\nPTERO_PANEL_MY_CLIENT_KEY=ptlc_your_key_here \\\nPTERO_DEFAULT_PANEL=my \\\npteroops --transport stdio"
+        },
+        {
+          "type": "paragraph",
+          "text": "Windows PowerShell:"
+        },
+        {
+          "type": "code",
+          "language": "powershell",
+          "text": "$env:PTERO_PANEL_MY_URL = \"https://panel.yourhost.com\"\n$env:PTERO_PANEL_MY_CLIENT_KEY = \"ptlc_your_key_here\"\n$env:PTERO_DEFAULT_PANEL = \"my\"\npteroops --transport stdio"
+        },
+        {
+          "type": "paragraph",
+          "text": "(pteroops is the launcher the installer added. If your shell doesn't know it yet, open a new terminal, or run node ~/.pteroops/app/dist/index.js --transport stdio directly.) What should happen: the terminal looks \"stuck\", that's correct! PteroOps is now waiting for an AI client to talk to it over stdin/stdout. Press Ctrl+C to stop it. No error messages = it works. Two common problems to check now:"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Symptom right after starting",
+            "Cause",
+            "Fix"
+          ],
+          "rows": [
+            [
+              "Nothing at all, cursor just sits there",
+              "Success, it is waiting for an MCP client",
+              "Continue to Step 5"
+            ],
+            [
+              "ConfigError: No panels configured",
+              "The env vars aren't set in the same terminal/session",
+              "Set them again, then re-run"
+            ],
+            [
+              "Cannot find module '.../dist/index.js'",
+              "Manual install without a build (or wrong folder)",
+              ""
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Run npm run build in the PteroOps folder, or re-run the installer"
+        },
+        {
+          "type": "heading",
+          "text": "Step 5."
+        },
+        {
+          "type": "paragraph",
+          "text": "Connect it to your AI app Pick your app below. This is the last setup step."
+        },
+        {
+          "type": "heading",
+          "text": "Claude Desktop",
+          "level": 3
+        },
+        {
+          "type": "steps",
+          "items": [
+            "Open Claude Desktop → menu → Settings… → Developer → Edit Config. (That opens a file called claude_desktop_config.json.)",
+            "Replace its contents with this (fill in your URL and key):"
+          ]
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{ \"mcpServers\": { \"pteroops\": { \"command\": \"node\", \"args\": [\"C:\\\\Users\\\\YOU\\\\AppData\\\\Local\\\\PteroOps\\\\app\\\\dist\\\\index.js\"], \"env\": { \"PTERO_PANEL_MY_URL\": \"https://panel.yourhost.com\", \"PTERO_PANEL_MY_CLIENT_KEY\": \"ptlc_your_key_here\", \"PTERO_DEFAULT_PANEL\": \"my\" } } }\n}"
+        },
+        {
+          "type": "steps",
+          "items": [
+            "Save the file and fully quit Claude (right-click the tray icon → Quit), then reopen it.",
+            "You should see a small plug/🔧 icon in Claude's input box showing pteroops with 60+ tools. Windows path tip: use double backslashes and the installed location the installer printed, e.g. C:\\\\Users\\\\you\\\\AppData\\\\Local\\\\PteroOps\\\\app\\\\dist\\\\index.js. macOS/Linux path: ~/.pteroops/app/dist/index.js, expand ~ to your home directory, e.g. /home/you/.pteroops/app/dist/index.js."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Claude Code (terminal)",
+          "level": 3
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "claude mcp add pteroops \\ --env PTERO_PANEL_MY_URL=https://panel.yourhost.com \\ --env PTERO_PANEL_MY_CLIENT_KEY=ptlc_your_key_here \\ -- node ~/.pteroops/app/dist/index.js"
+        },
+        {
+          "type": "paragraph",
+          "text": "Then run claude and type /mcp, you should see pteroops connected."
+        },
+        {
+          "type": "heading",
+          "text": "Cursor",
+          "level": 3
+        },
+        {
+          "type": "paragraph",
+          "text": "Create (or edit) the file .cursor/mcp.json in your project or use Settings → MCP → Add new MCP server:"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{ \"mcpServers\": { \"pteroops\": { \"command\": \"node\", \"args\": [\"/home/you/.pteroops/app/dist/index.js\"], \"env\": { \"PTERO_PANEL_MY_URL\": \"https://panel.yourhost.com\", \"PTERO_PANEL_MY_CLIENT_KEY\": \"ptlc_your_key_here\", \"PTERO_DEFAULT_PANEL\": \"my\" } } }\n}"
+        },
+        {
+          "type": "heading",
+          "text": "VS Code (GitHub Copilot Chat)",
+          "level": 3
+        },
+        {
+          "type": "paragraph",
+          "text": "Create .vscode/mcp.json in your workspace:"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{ \"servers\": { \"pteroops\": { \"type\": \"stdio\", \"command\": \"node\", \"args\": [\"/home/you/.pteroops/app/dist/index.js\"], \"env\": { \"PTERO_PANEL_MY_URL\": \"https://panel.yourhost.com\", \"PTERO_PANEL_MY_CLIENT_KEY\": \"ptlc_your_key_here\", \"PTERO_DEFAULT_PANEL\": \"my\" } } }\n}"
+        },
+        {
+          "type": "heading",
+          "text": "Anything else (n8n, custom agents, your own code)",
+          "level": 3
+        },
+        {
+          "type": "paragraph",
+          "text": "PteroOps also speaks Streamable HTTP for remote/automation use, see docs/integrations.md for HTTP and Docker setups and per-language snippets. ---"
+        },
+        {
+          "type": "heading",
+          "text": "Step 6."
+        },
+        {
+          "type": "paragraph",
+          "text": "Your first conversations Open your AI app and paste these one at a time. They are ordered from \"definitely safe\" to \"starts doing things\", so you can build confidence. 1. See what it can do (always safe):"
+        },
+        {
+          "type": "quote",
+          "text": "Use pteroops to call ptero_get_capabilities and tell me what it can do with my panel. 2. List your servers: List my Pterodactyl servers and tell me each one's current state and what kind of application is running on it. 3. Health check everything: Check the health of all my servers. For anything that is not healthy, explain why with the evidence, and do NOT restart anything. 4. Investigate the classic crash loop: My survival server keeps restarting. Find out why without restarting it. Show me the errors, when they started, and whether anything changed right before they began. 5. Ask the \"what changed\" question: Use the change history to tell me everything that was changed on the survival server in the last 24 hours, and whether any of those changes happened right before an error. Once you are comfortable, you can try a fix, read Safety first: > You found that the EssentialsX update caused the crashes. Propose a fix with a rollback plan and show me the exact steps before changing anything. The AI will call ptero_propose_remediation, show you a plan with risk and rollback, and ask for your approval before anything happens. ---"
+        },
+        {
+          "type": "heading",
+          "text": "Understanding what PteroOps tells you"
+        },
+        {
+          "type": "heading",
+          "text": "Health statuses (from ptero_get_health)",
+          "level": 3
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Status",
+            "Meaning"
+          ],
+          "rows": [
+            [
+              "healthy",
+              "Running and everything checks out"
+            ],
+            [
+              "degraded",
+              "Running, but something is off (high errors, memory pressure, restarts)"
+            ],
+            [
+              "unhealthy",
+              "Offline, or failing checks (disk/memory near limits, no readiness)"
+            ],
+            [
+              "crash_loop",
+              "Restarting over and over, the #1 reason people install PteroOps"
+            ],
+            [
+              "starting",
+              "Starting up; not a problem unless it stays here"
+            ],
+            [
+              "unknown",
+              "Not enough data yet (e.g. monitoring just started)"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Words the AI will use",
+          "level": 3
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Word",
+            "What it means for you"
+          ],
+          "rows": [
+            [
+              "Observed fact",
+              "Directly measured, it really happened"
+            ],
+            [
+              "Inferred cause",
+              "A conclusion computed from facts (e.g. OOM + memory at 97% ⇒ out of memory)"
+            ],
+            [
+              "Hypothesis",
+              "A plausible explanation that still needs evidence, the AI should say so"
+            ],
+            [
+              "Confidence 0 - 1",
+              "How strongly the evidence supports it. Below ~0.5, treat it as a question, not a fact"
+            ],
+            [
+              "Fingerprint",
+              "A unique ID for an error pattern; identical errors count as one issue with a counter"
+            ],
+            [
+              "Missing evidence",
+              "What could not be seen, this is a feature, not a bug (no guessing allowed)"
+            ],
+            [
+              "Change ledger",
+              "The list of every change PteroOps made or observed, with before/after hashes"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "If the AI ever states a fix worked because \"the API said 200\", push back. PteroOps treats success as the application becoming healthy and staying healthy. ---"
+        },
+        {
+          "type": "heading",
+          "text": "Safety:"
+        },
+        {
+          "type": "paragraph",
+          "text": "what can it actually change? Out of the box: - Reading is always allowed (status, logs, files, health, dependencies, databases…)."
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Changing requires care. Every mutating action is risk-classified: - LOW (e.g. start server, create backup), can be allowed automatically per your config. - MEDIUM (restart, config edit, command), proposal + your approval by default. - HIGH (kill, restore backup, git rollback), your explicit approval and a confirmation argument from the AI. - CRITICAL (delete server, destructive operations), cannot be automated at all.",
+            "File edits are protected: the AI must read the file first, get its hash, and PteroOps refuses to write if the file changed in between. Every edit is diffed, snapshotted and re-verified by reading the file back.",
+            "Restarts are guarded: if a crash loop is detected, a bare restart is refused, the AI must diagnose first (or you explicitly force it with a reason).",
+            "Fixes are transactional: apply → wait for healthy → watch it stay healthy → only then \"done\". If it gets worse, PteroOps rolls the change back automatically.",
+            "Secrets never leak: API keys, tokens and passwords are stripped from everything PteroOps outputs, everywhere. You can tighten everything in the config file (policy, approval, maintenanceWindows), see docs/configuration.md. For paranoid setups, start with a read-only application key: PteroOps then only registers read tools. ---"
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Docker (optional)"
+        },
+        {
+          "type": "paragraph",
+          "text": "Only needed if you want PteroOps running on a server instead of your laptop. Everyone else can skip this section."
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "docker build -t pteroops .\ndocker run -d --name pteroops \\ -v pteroops-data:/app/data \\ -e PTERO_PANEL_MY_URL=https://panel.yourhost.com \\ -e PTERO_PANEL_MY_CLIENT_KEY=ptlc_your_key_here \\ -e PTERO_DEFAULT_PANEL=my \\ -e PTERO_HTTP_TOKEN=some-long-random-token \\ -p 127.0.0.1:8080:8080 \\ pteroops --transport http"
+        },
+        {
+          "type": "paragraph",
+          "text": "Then point your MCP client at http://127.0.0.1:8080/mcp with header Authorization: Bearer some-long-random-token. Data persists in the pteroops-data volume. The container never contains your keys, they are passed at run time. ---"
+        },
+        {
+          "type": "heading",
+          "text": "Troubleshooting"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Problem",
+            "Likely cause",
+            "Fix"
+          ],
+          "rows": [
+            [
+              "AI says \"no pteroops tools\"",
+              "Config file JSON is invalid, or the app wasn't fully restarted",
+              "Validate the JSON (paste into jsonlint.com), fully quit & reopen the app"
+            ],
+            [
+              "spawn node ENOENT",
+              "node is not on PATH for the AI app",
+              "Use the full path to node in command, or reinstall Node with \"Add to PATH\""
+            ],
+            [
+              "pteroops: command not found (right after installing)",
+              "The installer added the bin directory to PATH, but this shell started before that",
+              "Open a new terminal, or run export PATH=\"$HOME/.local/bin:$PATH\" ($env:Path += \";$env:LOCALAPPDATA\\PteroOps\\bin\" on Windows)"
+            ],
+            [
+              "Installer says \"Node.js is not installed\"",
+              "Node isn't on PATH in that shell",
+              "Install from nodejs.org (https://nodejs.org) (or PTEROOPS_INSTALL_NODE=1 / -InstallNode), then open a new terminal"
+            ],
+            [
+              "Installer download fails behind a proxy/firewall",
+              "codeload.github.com is blocked",
+              "Use PTEROOPS_SOURCE_DIR / -SourceZip with a local copy, see installation.md"
+            ],
+            [
+              "Tools appear but everything errors AUTH",
+              "Wrong/expired key, or key has no access to that server",
+              "Re-copy ptlc_... key; verify server access in panel"
+            ],
+            [
+              "CAPABILITY_MISSING",
+              "You used a client-only key with an admin tool (or vice versa)",
+              "Run ptero_get_capabilities; add the other key type if needed"
+            ],
+            [
+              "\"Connect ENOTFOUND/ECONNREFUSED panel\"",
+              "URL typo, panel offline, or firewall",
+              "Test the URL in a browser; remember https://"
+            ],
+            [
+              "ConfigError: Environment variable X is not set",
+              "Config file references ${VAR} that isn't set",
+              "Set the variable or hardcode the value in the config file"
+            ],
+            [
+              "Crash loop detected and restart refused",
+              "Working as designed",
+              "Ask the AI to diagnose (ptero_diagnose); it will propose a real fix"
+            ],
+            [
+              "STALE_WRITE on a file edit",
+              "The file changed after the AI read it",
+              "Let the AI re-read and regenerate the patch, this protects your files"
+            ],
+            [
+              "Port 8080 in use (Docker/HTTP)",
+              "Something else uses 8080",
+              "Change -p 127.0.0.1:8081:8080 (and PTERO_HTTP_PORT=8081)"
+            ],
+            [
+              "PteroOps uses lots of memory",
+              "Long console retention on big servers",
+              "Lower console.retentionHours / maxEventsPerServer in the config"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Still stuck? Open an issue with: what you ran, what happened, the error text, and the output of ptero_get_capabilities. Never paste your API key into an issue. ---"
+        },
+        {
+          "type": "heading",
+          "text": "FAQ Does PteroOps change my servers on its own?"
+        },
+        {
+          "type": "paragraph",
+          "text": "No. By default it is read-only until you ask for a fix, and every changing action goes through risk classification, your approval (for MEDIUM and above), and a recorded rollback plan. Does the AI see my data? Whatever the AI app sees, the AI provider's privacy terms apply. PteroOps only fetches what the AI asks for. Secrets that look like passwords/tokens are redacted before leaving PteroOps. Do I need SSH or RCON? No. PteroOps talks to the panel API and the panel's own WebSocket console. Does it work with multiple panels? Yes, add staging, panel2, … sections with different keys and address servers as panel/server-id. Which Pterodactyl versions are supported? The v1.x API (ptlc_/ptla_ keys). If your panel issues those keys, you're good. What is MCP? The \"Model Context Protocol\", a standard that lets AI apps plug into tools. PteroOps is an MCP server; the AI app is the MCP client. You don't need to understand it beyond the config snippet. Do I need both keys? No. Client only = the full SRE workflow minus panel-admin tools. Application only = inventory and admin views but no console/files. Both = everything. Will it fix my crash loop automatically while I sleep? Only if you configure it to. Out of the box, PteroOps proposes fixes; LOW-risk auto-approval your config lists. You stay in control. How do I update PteroOps? Re-run the installer, that's it:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "curl -fsSL https://raw.githubusercontent.com/PotenFYR-Studios/PteroOps-MCP/main/scripts/install.sh | bash"
+        },
+        {
+          "type": "code",
+          "language": "powershell",
+          "text": "irm https://raw.githubusercontent.com/PotenFYR-Studios/PteroOps-MCP/main/scripts/install.ps1 | iex"
+        },
+        {
+          "type": "paragraph",
+          "text": "It rebuilds and swaps the new version in; your data is untouched. Then restart your AI app. (Manual installs: git pull && npm install && npm run build.) How do I uninstall it? Run the installer with --uninstall (-Uninstall on Windows), it removes the app and the pteroops command while keeping your data unless you add --purge/-Purge. Then remove the pteroops entry from your AI app's MCP config and delete the API key in your panel. Full details: installation.md. Where is my data stored? In ~/.pteroops/data/pteroops.sqlite on macOS/Linux (%LOCALAPPDATA%\\PteroOps\\data on Windows): console history, incidents, change ledger, snapshots. Delete that folder (or --purge the installer) to start fresh. In Docker it's the pteroops-data volume. Is there a hosted version? Not yet, the architecture is multi-tenant-ready, but today you run it yourself. See the planned items in docs/status.md. ---"
+        },
+        {
+          "type": "heading",
+          "text": "Next steps"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "I want to…",
+            "Read"
+          ],
+          "rows": [
+            [
+              "Use every tool well",
+              "docs/mcp-reference.md + docs/agent-guide.md"
+            ],
+            [
+              "Tune policy, approvals, monitoring",
+              "docs/configuration.md"
+            ],
+            [
+              "Deploy on a server / automation",
+              "docs/integrations.md"
+            ],
+            [
+              "Understand the design",
+              "ARCHITECTURE.md, docs/README.md"
+            ],
+            [
+              "Know what's finished",
+              "docs/status.md"
+            ],
+            [
+              "Contribute",
+              "CONTRIBUTING.md"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "documentation-index",
+      "title": "PteroOps Documentation",
+      "summary": "Everything you need, from \"what is this\" to the full MCP surface reference.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Everything you need, from \"what is this\" to the full MCP surface reference."
+        },
+        {
+          "type": "quote",
+          "text": "Rendered site: https://docs.potenfyr.in/pteroops-mcp/, the pages you are reading, built by docs/site/ (Vite + React + Tailwind) from this directory. Run it locally with npm run docs:install && npm run docs:dev."
+        },
+        {
+          "type": "heading",
+          "text": "Start here"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Document",
+            "Read it when"
+          ],
+          "rows": [
+            [
+              "Getting Started",
+              "You are new to PteroOps (or MCP). Panels keys, install, connect your AI app, first prompts, troubleshooting, FAQ, no prior knowledge assumed"
+            ],
+            [
+              "Installation",
+              "You want the one-liner installers, Docker, install flags, updating, uninstalling or offline installs"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Operate it"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Document",
+            "Read it when"
+          ],
+          "rows": [
+            [
+              "Agent Guide",
+              "You are an AI agent or building one: investigation ladder, tool chooser, evidence/confidence semantics, the do-not list"
+            ],
+            [
+              "MCP Reference",
+              "You need exact tool schemas, annotations, capability requirements and error shapes"
+            ],
+            [
+              "Capability Map",
+              "You want to see which tools deliver which SRE capability"
+            ],
+            [
+              "Configuration",
+              "You are tuning panels, policy, approvals, schedules, storage (SQLite/PostgreSQL/Redis) or transports"
+            ],
+            [
+              "Monitoring",
+              "You are wiring Prometheus, alerts, structured logs or the web console"
+            ],
+            [
+              "Integrations",
+              "You are connecting Claude Desktop/Code, Cursor, VS Code, n8n or a custom agent"
+            ],
+            [
+              "Demo Transcript",
+              "You want to see a real captured investigation before running one"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Understand it"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Document",
+            "Contents"
+          ],
+          "rows": [
+            [
+              "Status",
+              "What is implemented, partial or planned right now, the living tracker"
+            ],
+            [
+              "ARCHITECTURE.md",
+              "Layering, module map, resilience model, recorded decisions"
+            ],
+            [
+              "SECURITY.md",
+              "Threat boundary, guarantees, operator checklist"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Conventions"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Three-valued statuses everywhere: IMPLEMENTED, PARTIAL (with the exact caveat), PLANNED.",
+            "Examples are runnable as written; commands that mutate production include safety notes.",
+            "If a document and the code disagree, the code is wrong or the document is stale, file an issue or a PR fixing exactly one of them."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "installation",
+      "title": "Installation Every supported way to install and run",
+      "summary": "PteroOps, with verification, updating, uninstalling and deployment recipes. If you are new here, start with getting-started.md instead, this page is the reference.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "PteroOps, with verification, updating, uninstalling and deployment recipes. If you are new here, start with getting-started.md instead, this page is the reference."
+        },
+        {
+          "type": "heading",
+          "text": "Choose your method"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Method",
+            "Best for",
+            "Needs",
+            "Jump to"
+          ],
+          "rows": [
+            [
+              "Installer script (macOS/Linux)",
+              "normal use, always current",
+              "bash + curl/wget",
+              "A"
+            ],
+            [
+              "Installer script (Windows)",
+              "normal use, always current",
+              "PowerShell",
+              "A"
+            ],
+            [
+              "npm / npx",
+              "Node users, CI, version pinning",
+              "Node 22+",
+              "B"
+            ],
+            [
+              "Prebuilt release tarball",
+              "no build toolchain on the host",
+              "Node 22+ + npm",
+              "C"
+            ],
+            [
+              "Build from source",
+              "contributing, auditing",
+              "git + Node 22+",
+              "D"
+            ],
+            [
+              "Docker",
+              "servers, homelabs, isolation",
+              "Docker",
+              "E"
+            ],
+            [
+              "Docker Compose",
+              "compose-managed stacks",
+              "Docker + Compose",
+              "E"
+            ],
+            [
+              "Kubernetes",
+              "clusters",
+              "kubectl",
+              "F"
+            ],
+            [
+              "systemd",
+              "bare-metal servers",
+              "root on that host",
+              "G"
+            ],
+            [
+              "Offline / air-gapped",
+              "no internet on the target",
+              "local copy",
+              "H"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "All methods end in the same two modes. stdio (your AI app starts the process) or HTTP (/mcp, /ui, /health, /ready, /metrics). Usage per client: integrations.md. ---"
+        },
+        {
+          "type": "heading",
+          "text": "A."
+        },
+        {
+          "type": "paragraph",
+          "text": "Installer The installer checks Node.js, installs the chosen build, puts a pteroops launcher on your PATH, creates the data directory and prints the exact MCP config block for your AI app. Re-running it is also the update command."
+        },
+        {
+          "type": "heading",
+          "text": "a. macOS / Linux",
+          "level": 3
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "curl -fsSL https://raw.githubusercontent.com/PotenFYR-Studios/PteroOps-MCP/main/scripts/install.sh | bash"
+        },
+        {
+          "type": "paragraph",
+          "text": "wget works too:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "wget -qO- https://raw.githubusercontent.com/PotenFYR-Studios/PteroOps-MCP/main/scripts/install.sh | bash"
+        },
+        {
+          "type": "paragraph",
+          "text": "Install methods"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "# build from git (default, always works)\ncurl -fsSL …/scripts/install.sh | bash\n\n# prebuilt release tarball (no build step; pin a version)\ncurl -fsSL …/scripts/install.sh | PTEROOPS_METHOD=release PTEROOPS_VERSION=0.1.0 bash\n\n# published npm package (fastest; pin a version)\ncurl -fsSL …/scripts/install.sh | PTEROOPS_METHOD=npm PTEROOPS_VERSION=0.1.0 bash"
+        },
+        {
+          "type": "paragraph",
+          "text": "If you prefer flags over piping to bash, download first, the script also supports --method <source|release|npm>:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "curl -fsSLO https://raw.githubusercontent.com/PotenFYR-Studios/PteroOps-MCP/main/scripts/install.sh\nless install.sh\n\n# saved as install.sh; read it first if you like\nbash install.sh --method release"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Env var / flag",
+            "Default",
+            "Meaning"
+          ],
+          "rows": [
+            [
+              "PTEROOPS_METHOD / --method",
+              "source",
+              "source | release | npm"
+            ],
+            [
+              "PTEROOPS_PREFIX",
+              "$HOME/.pteroops",
+              "Install root (app or runtime, plus data)"
+            ],
+            [
+              "PTEROOPS_BIN_DIR",
+              "$HOME/.local/bin",
+              "Where the pteroops launcher goes"
+            ],
+            [
+              "PTEROOPS_VERSION",
+              "latest",
+              "Version for release/npm methods"
+            ],
+            [
+              "PTEROOPS_REF",
+              "main",
+              "Branch/tag for the source method"
+            ],
+            [
+              "PTEROOPS_SOURCE_DIR",
+              "-",
+              "Install from a local checkout (offline)"
+            ],
+            [
+              "PTEROOPS_ARCHIVE_URL",
+              "GitHub codeload",
+              "Override the source download URL"
+            ],
+            [
+              "PTEROOPS_RELEASE_TARBALL",
+              "GitHub Releases",
+              "Override the release tarball URL/path"
+            ],
+            [
+              "PTEROOPS_NPM_REGISTRY",
+              "npmjs.org",
+              "Alternate registry for --method npm"
+            ],
+            [
+              "PTEROOPS_INSTALL_NODE",
+              "0",
+              "1 installs Node via apt/dnf/brew when missing"
+            ],
+            [
+              "--no-path",
+              "off",
+              "Don't touch shell rc files"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Result: app in ~/.pteroops/app (source) or ~/.pteroops/runtime (release/npm), data in ~/.pteroops/data, launcher ~/.local/bin/pteroops."
+        },
+        {
+          "type": "heading",
+          "text": "b. Installer (Windows)",
+          "level": 3
+        },
+        {
+          "type": "code",
+          "language": "powershell",
+          "text": "irm https://raw.githubusercontent.com/PotenFYR-Studios/PteroOps-MCP/main/scripts/install.ps1 | iex"
+        },
+        {
+          "type": "paragraph",
+          "text": "With parameters (the two-step form avoids iex limitations):"
+        },
+        {
+          "type": "code",
+          "language": "powershell",
+          "text": "$installer = [scriptblock]::Create((irm https://raw.githubusercontent.com/PotenFYR-Studios/PteroOps-MCP/main/scripts/install.ps1))\n& $installer\n\n# build from source\n& $installer -Method release -Version 0.1.0\n\n# prebuilt release\n& $installer -Method npm -Version 0.1.0\n\n# npm registry\n& $installer -InstallNode\n\n# install Node.js via winget if missing\n& $installer -Ref v1.0.0 -Prefix D:\\PteroOps\n\n# pinned build, custom location"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Parameter",
+            "Default",
+            "Meaning"
+          ],
+          "rows": [
+            [
+              "-Method",
+              "source",
+              "source | release | npm"
+            ],
+            [
+              "-Version",
+              "latest",
+              "Version for release/npm"
+            ],
+            [
+              "-Prefix",
+              "%LOCALAPPDATA%\\PteroOps",
+              "Install root"
+            ],
+            [
+              "-BinDir",
+              "<Prefix>\\bin",
+              "Launcher directory"
+            ],
+            [
+              "-Ref",
+              "main",
+              "Branch/tag for source"
+            ],
+            [
+              "-SourceDir / -SourceZip",
+              "-",
+              "Local checkout / zip (offline)"
+            ],
+            [
+              "-ReleaseTarball",
+              "GitHub Releases",
+              "Override tarball URL/path"
+            ],
+            [
+              "-NpmRegistry",
+              "npmjs.org",
+              "Alternate registry"
+            ],
+            [
+              "-InstallNode",
+              "off",
+              "Install Node.js LTS via winget"
+            ],
+            [
+              "-NoPathUpdate",
+              "off",
+              "Don't modify the user PATH"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Result: app in %LOCALAPPDATA%\\PteroOps\\app (source) or …\\runtime (release/npm), data in %LOCALAPPDATA%\\PteroOps\\data, launcher …\\bin\\pteroops.cmd. Open a new terminal after installing so the PATH change applies. ---"
+        },
+        {
+          "type": "heading",
+          "text": "B."
+        },
+        {
+          "type": "paragraph",
+          "text": "npm / npx The package ships compiled dist/ only, no build step, no native dependencies. Zero-install (npx), your MCP client runs it on demand:"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{ \"mcpServers\": { \"pteroops\": { \"command\": \"npx\", \"args\": [\"-y\", \"pteroops-mcp@latest\"], \"env\": { \"PTERO_PANEL_PROD_URL\": \"https://panel.example.com\", \"PTERO_PANEL_PROD_CLIENT_KEY\": \"ptlc_...\", \"PTERO_DEFAULT_PANEL\": \"prod\", \"PTERO_DATA_DIR\": \"~/.pteroops/data\" } } }\n}"
+        },
+        {
+          "type": "paragraph",
+          "text": "PTERO_DATA_DIR keeps persistent state outside npx's cache (worth setting, otherwise each npx version directory gets its own database). Global install, a real pteroops command everywhere:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "npm install -g pteroops-mcp\npteroops --version\npteroops --transport http\n\n# then http://127.0.0.1:8080/ui"
+        },
+        {
+          "type": "paragraph",
+          "text": "Pinned / CI usage:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "npx -y pteroops-mcp@0.1.0 --version\nnpm install -g pteroops-mcp@0.1.0"
+        },
+        {
+          "type": "paragraph",
+          "text": "Direct from a GitHub release tarball (also the basis of --method release):"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "npm install -g https://github.com/PotenFYR-Studios/PteroOps-MCP/releases/download/v0.1.0/pteroops-mcp-0.1.0.tgz"
+        },
+        {
+          "type": "heading",
+          "text": "C."
+        },
+        {
+          "type": "paragraph",
+          "text": "Prebuilt release tarball For hosts without a build toolchain, install the tarball attached to a GitHub release. The installers wrap this:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "# from a checkout (or downloaded script):\nPTEROOPS_METHOD=release PTEROOPS_VERSION=0.1.0 bash scripts/install.sh"
+        },
+        {
+          "type": "code",
+          "language": "powershell",
+          "text": "& $installer -Method release -Version 0.1.0"
+        },
+        {
+          "type": "paragraph",
+          "text": "Or do it manually into any prefix:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "npm install --omit=dev --prefix /opt/pteroops \\ https://github.com/PotenFYR-Studios/PteroOps-MCP/releases/download/v0.1.0/pteroops-mcp-0.1.0.tgz\nnode /opt/pteroops/node_modules/pteroops-mcp/dist/index.js --version"
+        },
+        {
+          "type": "paragraph",
+          "text": "Release tarballs are produced by .github/workflows/release.yml (https://github.com/PotenFYR-Studios/PteroOps-MCP/blob/main/.github/workflows/release.yml), which runs every quality gate before attaching the tarball and (when an NPM_TOKEN secret is configured) publishing to npm. ---"
+        },
+        {
+          "type": "heading",
+          "text": "D. Build from source"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "git clone https://github.com/PotenFYR-Studios/PteroOps-MCP.git\ncd PteroOps-MCP\nnpm install\nnpm run build\nnode dist/index.js --help"
+        },
+        {
+          "type": "paragraph",
+          "text": "Requirements: Node.js 22.13+ (24+ recommended). Plain tsc, no native toolchain, no postinstall script. Running the quality gates locally:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "npm run lint && npm run typecheck && npm run test && npm run build"
+        },
+        {
+          "type": "heading",
+          "text": "E. Docker"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "docker build -t pteroops .\ndocker run -d --name pteroops \\ -v pteroops-data:/app/data \\ -e PTERO_PANEL_PROD_URL=https://panel.example.com \\ -e PTERO_PANEL_PROD_CLIENT_KEY=ptlc_... \\ -e PTERO_PANEL_PROD_APPLICATION_KEY=ptla_... \\ -e PTERO_HTTP_TOKEN=$(openssl rand -hex 32) \\ -p 127.0.0.1:8080:8080 \\ pteroops --transport http"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Multi-stage build, runs as non-root, healthcheck on /health, secrets never baked in.",
+            "Persistent state lives in the pteroops-data volume (/app/data).",
+            "Endpoints: /mcp (bearer token), /ui, /health, /ready, /metrics.",
+            "stdio mode in Docker: docker run -i --rm -v pteroops-data:/app/data -e … pteroops --transport stdio. Compose:"
+          ]
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "# edit docker-compose.yml defaults (panel URL/keys/token) first\ndocker compose up -d\ndocker compose logs -f pteroops"
+        },
+        {
+          "type": "heading",
+          "text": "F. Kubernetes"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "kubectl create secret generic pteroops-secrets \\ --from-literal=PTERO_PANEL_PROD_URL=https://panel.example.com \\ --from-literal=PTERO_PANEL_PROD_CLIENT_KEY=ptlc_... \\ --from-literal=PTERO_HTTP_TOKEN=\"$(openssl rand -hex 32)\"\nkubectl apply -f deploy/k8s.yaml\nkubectl rollout status deploy/pteroops"
+        },
+        {
+          "type": "paragraph",
+          "text": "The manifest includes a PVC, readiness/liveness probes against /ready and /health, and resource limits. Multi-replica: switch to PostgreSQL (PTERO_DATABASE_DRIVER=postgres, PTERO_DATABASE_URL=…) and set PTERO_REDIS_URL so the monitor loop and scheduler take distributed locks instead of running on every replica. ---"
+        },
+        {
+          "type": "heading",
+          "text": "G. systemd"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "sudo useradd --system --home /opt/pteroops --shell /usr/sbin/nologin pteroops\nsudo install -d -o pteroops -g pteroops /opt/pteroops /var/lib/pteroops /etc/pteroops\nsudo cp -r dist node_modules package.json /opt/pteroops/\nsudo cp deploy/pteroops.service /etc/systemd/system/ sudo tee /etc/pteroops/pteroops.env >/dev/null <<'EOF'\nPTERO_PANEL_PROD_URL=https://panel.example.com\nPTERO_PANEL_PROD_CLIENT_KEY=ptlc_...\nPTERO_HTTP_TOKEN=change-me\nPTERO_DATA_DIR=/var/lib/pteroops\nEOF\nsudo chmod 600 /etc/pteroops/pteroops.env sudo systemctl daemon-reload && sudo systemctl enable --now pteroops\nsystemctl status pteroops\ncurl -H \"Authorization: Bearer change-me\" http://127.0.0.1:8080/ready"
+        },
+        {
+          "type": "heading",
+          "text": "H. Offline / air-gapped"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "# on a machine with internet + a checkout:\ngit clone --depth 1 https://github.com/PotenFYR-Studios/PteroOps-MCP.git\ntar -czf pteroops-src.tar.gz --exclude=.git --exclude=node_modules PteroOps-MCP\n\n# on the target (no internet):\ntar -xzf pteroops-src.tar.gz\nPTEROOPS_SOURCE_DIR=\"$PWD/PteroOps-MCP\" bash scripts/install.sh --no-path"
+        },
+        {
+          "type": "code",
+          "language": "powershell",
+          "text": "# Windows: zip the checkout first, then\n& $installer -SourceZip C:\\media\\PteroOps-MCP.zip\n& $installer -SourceDir D:\\src\\PteroOps-MCP"
+        },
+        {
+          "type": "paragraph",
+          "text": "npm install still needs packages unless you vendor them: run npm ci once on a connected machine, archive node_modules together with the source, or use PTEROOPS_METHOD=release with PTEROOPS_RELEASE_TARBALL=/media/pteroops-mcp-0.1.0.tgz (the tarball installs its dependencies from the npm cache/registry, so a prebuilt tarball plus npm install --offline with a warm cache is the fully offline path). ---"
+        },
+        {
+          "type": "heading",
+          "text": "Verify the install"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "pteroops --version\n\n# prints the installed version\npteroops --help\n\n# CLI reference\nPTERO_PANEL_PROD_URL=… PTERO_PANEL_PROD_CLIENT_KEY=… pteroops --transport stdio"
+        },
+        {
+          "type": "paragraph",
+          "text": "The stdio start looks \"stuck\", that is success: it is waiting for an MCP client. In your AI app, ptero_get_capabilities shows the live panels, capabilities and registered tools. HTTP mode verification:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "pteroops --transport http &\ncurl http://127.0.0.1:8080/health\ncurl -H \"Authorization: Bearer $PTERO_HTTP_TOKEN\" http://127.0.0.1:8080/ready\ncurl -H \"Authorization: Bearer $PTERO_HTTP_TOKEN\" http://127.0.0.1:8080/metrics | head"
+        },
+        {
+          "type": "heading",
+          "text": "Updating"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Method",
+            "Update with"
+          ],
+          "rows": [
+            [
+              "Installer",
+              "re-run the same one-liner (or --method release PTEROOPS_VERSION=<new>)"
+            ],
+            [
+              "npm / npx",
+              "npm install -g pteroops-mcp@latest / npx -y pteroops-mcp@latest (or your pinned version)"
+            ],
+            [
+              "Release tarball",
+              "install the newer tarball the same way"
+            ],
+            [
+              "Source",
+              "git pull && npm install && npm run build"
+            ],
+            [
+              "Docker",
+              "docker pull … + recreate, or rebuild and docker compose up -d"
+            ],
+            [
+              "Kubernetes",
+              "update the image tag and kubectl rollout restart deploy/pteroops"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Updates never touch data/ (SQLite, snapshots). Restart your MCP client / the process to pick up the new build."
+        },
+        {
+          "type": "heading",
+          "text": "Uninstalling"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "bash scripts/install.sh --uninstall\n\n# removes app/runtime + launcher, keeps data\nbash scripts/install.sh --uninstall --purge\n\n# removes data too"
+        },
+        {
+          "type": "code",
+          "language": "powershell",
+          "text": "& $installer -Uninstall\n& $installer -Uninstall -Purge"
+        },
+        {
+          "type": "paragraph",
+          "text": "If you do not have a checkout, re-run the installer with the flag: curl -fsSL …/scripts/install.sh | bash -s -- --uninstall [--purge] (macOS/Linux) or the $installer snippet above (Windows)."
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Method",
+            "Uninstall with"
+          ],
+          "rows": [
+            [
+              "npm / npx",
+              "npm uninstall -g pteroops-mcp (npx leaves only its cache)"
+            ],
+            [
+              "Docker",
+              "docker rm -f pteroops && docker volume rm pteroops-data"
+            ],
+            [
+              "Kubernetes",
+              "kubectl delete -f deploy/k8s.yaml && kubectl delete secret pteroops-secrets"
+            ],
+            [
+              "systemd",
+              "systemctl disable --now pteroops, remove /opt/pteroops, /var/lib/pteroops, /etc/pteroops"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Finish by removing the pteroops entry from your AI app's MCP config and deleting the API key in your panel (Account → API Credentials)."
+        },
+        {
+          "type": "heading",
+          "text": "Remote access (TLS reverse proxy) --transport http enforces `Authorization:"
+        },
+        {
+          "type": "paragraph",
+          "text": "Bearer <PTERO_HTTP_TOKEN> on non-loopback binds, but it speaks plain HTTP, put TLS in front: - nginx: [deploy/nginx.conf.example](https://github.com/PotenFYR-Studios/PteroOps-MCP/blob/main/deploy/nginx.conf.example) (SSE-safe buffering off for /mcp`)"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Caddy: deploy/Caddyfile.example (https://github.com/PotenFYR-Studios/PteroOps-MCP/blob/main/deploy/Caddyfile.example) (automatic certificates) Then point clients at https://your-host/mcp with the bearer token; the console is at /ui (append ?token=… once). See integrations.md for each client's syntax."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Security notes"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Piping a remote script into a shell deserves suspicion, read it first: curl -fsSL …/scripts/install.sh | less. Both scripts are short, use no sudo unless you opt in with PTEROOPS_INSTALL_NODE=1/-InstallNode, and only write inside your prefix/bin directories plus a clearly marked PATH line they remove on uninstall.",
+            "API keys are never written by any installer; supply them via your MCP client's env block or a config file. PteroOps redacts them from everything it emits.",
+            "Prefer the manual/source method if your policy forbids remote scripts; prefer loopback + reverse proxy over exposing the port directly."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "integrations",
+      "title": "Integrations.",
+      "summary": "Where PteroOps Is Usable PteroOps speaks MCP over stdio and Streamable HTTP, so anything that can host an MCP client can operate it. This page gives copy-paste setups. Live surface per release: docs/status.md.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Where PteroOps Is Usable PteroOps speaks MCP over stdio and Streamable HTTP, so anything that can host an MCP client can operate it. This page gives copy-paste setups. Live surface per release: docs/status.md."
+        },
+        {
+          "type": "heading",
+          "text": "Prerequisites"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Node.js 22.13+ (24+ recommended). The one-liner installers below check this for you and can install Node when asked: - macOS/Linux: curl -fsSL https://raw.githubusercontent.com/PotenFYR-Studios/PteroOps-MCP/main/scripts/install.sh | bash - Windows: irm https://raw.githubusercontent.com/PotenFYR-Studios/PteroOps-MCP/main/scripts/install.ps1 | iex",
+            "A Pterodactyl panel URL and at least one API key (ptlc_* and/or ptla_*) The examples below use the paths the installer creates. ~/.pteroops/app/dist/index.js (macOS/Linux) and %LOCALAPPDATA%\\PteroOps\\app\\dist\\index.js (Windows). Manual installs: use node /path/to/PteroOps-MCP/dist/index.js instead. Full install options: installation.md."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Claude"
+        },
+        {
+          "type": "paragraph",
+          "text": "Desktop claude_desktop_config.json (Settings → Developer → Edit Config):"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{ \"mcpServers\": { \"pteroops\": { \"command\": \"npx\", \"args\": [\"-y\", \"pteroops-mcp\", \"--transport\", \"stdio\"], \"env\": { \"PTERO_PANEL_PROD_URL\": \"https://panel.example.com\", \"PTERO_PANEL_PROD_CLIENT_KEY\": \"ptlc_...\", \"PTERO_PANEL_PROD_APPLICATION_KEY\": \"ptla_...\", \"PTERO_DEFAULT_PANEL\": \"prod\" } } }\n}"
+        },
+        {
+          "type": "paragraph",
+          "text": "Then ask: \"Use pteroops to find out why the survival server keeps restarting.\""
+        },
+        {
+          "type": "heading",
+          "text": "Claude Code"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "claude mcp add pteroops -- npx -y pteroops-mcp --transport stdio\n# or point at a config file:\nclaude mcp add pteroops -- env PTEROOPS_CONFIG=/etc/pteroops.yaml npx -y pteroops-mcp"
+        },
+        {
+          "type": "heading",
+          "text": "Cursor .cursor/mcp.json (project) or Cursor Settings → MCP:"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{ \"mcpServers\": { \"pteroops\": { \"command\": \"node\", \"args\": [\"/opt/pteroops/dist/index.js\", \"--transport\", \"stdio\"], \"env\": { \"PTEROOPS_CONFIG\": \"/etc/pteroops.yaml\" } } }\n}"
+        },
+        {
+          "type": "heading",
+          "text": "VS Code (GitHub Copilot, MCP) .vscode/mcp.json:"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{ \"servers\": { \"pteroops\": { \"type\": \"stdio\", \"command\": \"node\", \"args\": [\"/opt/pteroops/dist/index.js\"], \"env\": { \"PTEROOPS_CONFIG\": \"/etc/pteroops.yaml\" } } }\n}"
+        },
+        {
+          "type": "heading",
+          "text": "Custom agents (SDK)"
+        },
+        {
+          "type": "paragraph",
+          "text": "TypeScript (stdio via @modelcontextprotocol/sdk):"
+        },
+        {
+          "type": "code",
+          "language": "ts",
+          "text": "import { Client } from \"@modelcontextprotocol/sdk/client/index.js\";\nimport { StdioClientTransport } from \"@modelcontextprotocol/sdk/client/stdio.js\"; const client = new Client({ name: \"my-sre-agent\", version: \"1.0.0\" });\nawait client.connect(new StdioClientTransport({ command: \"node\", args: [\"/opt/pteroops/dist/index.js\", \"--transport\", \"stdio\"], env: { ...process.env, PTEROOPS_CONFIG: \"/etc/pteroops.yaml\" },\n})); const caps = await client.callTool({ name: \"ptero_get_capabilities\", arguments: {} });\nconst health = await client.callTool({ name: \"ptero_get_health\", arguments: { server: \"prod/survival\" },\n});"
+        },
+        {
+          "type": "paragraph",
+          "text": "Python (mcp package):"
+        },
+        {
+          "type": "code",
+          "language": "python",
+          "text": "from mcp import ClientSession, StdioServerParameters\nfrom mcp.client.stdio import stdio_client params = StdioServerParameters(command=\"node\", args=[\"/opt/pteroops/dist/index.js\"], env={\"PTEROOPS_CONFIG\": \"/etc/pteroops.yaml\"})\nasync with stdio_client(params) as (read, write): async with ClientSession(read, write) as session: await session.initialize() tools = await session.list_tools() result = await session.call_tool(\"ptero_get_health\", {\"server\": \"prod/survival\"})"
+        },
+        {
+          "type": "heading",
+          "text": "HTTP deployment (Streamable HTTP)"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "node dist/index.js --transport http\n# endpoints:\n# POST/GET/DELETE /mcp MCP Streamable HTTP\n# GET /health liveness\n# GET /ready readiness (config, database, panel reachability)\n# GET /metrics Prometheus text (when enabled)"
+        },
+        {
+          "type": "paragraph",
+          "text": "Client (TypeScript):"
+        },
+        {
+          "type": "code",
+          "language": "ts",
+          "text": "import { StreamableHTTPClientTransport } from \"@modelcontextprotocol/sdk/client/streamableHttp.js\"; const transport = new StreamableHTTPClientTransport(new URL(\"http://127.0.0.1:8080/mcp\"), { requestInit: { headers: { Authorization: `Bearer ${process.env.PTEROOPS_HTTP_TOKEN}` } },\n});"
+        },
+        {
+          "type": "paragraph",
+          "text": "Notes: - Set PTERO_HTTP_TOKEN (or http.authToken) whenever the listener is not loopback-only."
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Run behind TLS (reverse proxy) for anything remote; do not expose plain HTTP.",
+            "/health and /ready are safe for orchestrators; /metrics optionally exposes operational counters (no secrets, no Pterodactyl data)."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Docker"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "docker build -t pteroops .\ndocker run -d --name pteroops \\ -v pteroops-data:/app/data \\ -e PTERO_PANEL_PROD_URL=https://panel.example.com \\ -e PTERO_PANEL_PROD_CLIENT_KEY=ptlc_... \\ -e PTERO_PANEL_PROD_APPLICATION_KEY=ptla_... \\ -p 127.0.0.1:8080:8080 \\ pteroops --transport http"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Runs as non-root; data persists in the /app/data volume (SQLite, snapshots).",
+            "Health check built in (/health).",
+            "No secrets in the image; pass at runtime.",
+            "For stdio over Docker (docker run -i), command stays pteroops --transport stdio."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Automation platforms (n8n, Zapier-style, cron agents)"
+        },
+        {
+          "type": "paragraph",
+          "text": "Any platform with an MCP client node can call PteroOps over Streamable HTTP with a bearer token. Typical automations: nightly ptero_diagnose sweep, weekly ptero_analyze_dependencies, alert-driven ptero_investigate_incident."
+        },
+        {
+          "type": "heading",
+          "text": "Safety expectations per integration"
+        },
+        {
+          "type": "paragraph",
+          "text": "Every integration shares the same guarantees: capability gating, policy enforcement, approvals for risky actions, redaction, and audit. Agents that ignore approvals (e.g., standing scripts with auto-approval misconfigured) are a configuration risk, keep approval.autoApprove minimal and scope policy.allowedServers where the platform supports it."
+        }
+      ]
+    },
+    {
+      "slug": "mcp-reference",
+      "title": "MCP Reference Complete surface of the PteroOps MCP server:",
+      "summary": "63 tools, 14 resources, 8 prompts. Live availability also depends on configured credentials, call ptero_get_capabilities first. A tool whose required capability is missing from every panel is not registered. Legend: RO read-only · MUT mutates state · Risk = default classification · server = \"panel/serverId\" or \"serverId\" (default panel). Mutating tools are audited and recorded in the change ledger. All responses pass the redaction engine. ---",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "63 tools, 14 resources, 8 prompts. Live availability also depends on configured credentials, call ptero_get_capabilities first. A tool whose required capability is missing from every panel is not registered. Legend: RO read-only · MUT mutates state · Risk = default classification · server = \"panel/serverId\" or \"serverId\" (default panel). Mutating tools are audited and recorded in the change ledger. All responses pass the redaction engine. ---"
+        },
+        {
+          "type": "heading",
+          "text": "Discovery, capabilities & policy"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Tool",
+            "Mode",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "ptero_get_capabilities",
+              "RO",
+              "Panels, key modes, capabilities, registered tools, policy summary. Call first."
+            ],
+            [
+              "ptero_list_servers",
+              "RO",
+              "Inventory across panels with cached application detection."
+            ],
+            [
+              "ptero_get_server",
+              "RO",
+              "Limits, allocations, owner, docker/startup basics."
+            ],
+            [
+              "ptero_get_startup",
+              "RO",
+              "Startup command, docker image, variables (secret-looking values redacted)."
+            ],
+            [
+              "ptero_get_metrics",
+              "RO",
+              "Live sample + stored history + stats (avg/max, disk-growth estimate)."
+            ],
+            [
+              "ptero_get_health",
+              "RO",
+              "healthy/degraded/unhealthy/crash_loop/starting/unknown with per-check evidence."
+            ],
+            [
+              "ptero_run_health_check",
+              "RO",
+              "Fresh assessment bypassing caches."
+            ],
+            [
+              "ptero_get_risk",
+              "RO",
+              "Classifies a proposed action (LOW - CRITICAL), explains why, approval state."
+            ],
+            [
+              "ptero_get_policy",
+              "RO",
+              "Effective policy: allowed servers, protected paths, command patterns, budgets, windows."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Runtime mutations"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Tool",
+            "Mode",
+            "Risk",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "ptero_power_action",
+              "MUT",
+              "LOW - HIGH",
+              "start/stop/restart/kill. Crash-loop guard refuses restart unless force=true + reason; HIGH needs confirm=true; restart budget enforced."
+            ],
+            [
+              "ptero_send_command",
+              "MUT",
+              "MEDIUM",
+              "One console command, policy-checked, audited, ledger-recorded."
+            ],
+            [
+              "ptero_set_startup_variable",
+              "MUT",
+              "MEDIUM",
+              "Change a startup variable (memory/JVM flags/jar) with previous value recorded; restart noted."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Console & logs"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Tool",
+            "Mode",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "ptero_console_query",
+              "RO",
+              "Persistent console search: windows, severities, text/regex, fingerprint; modes latest, first, before (\"what happened before the crash\"), events."
+            ],
+            [
+              "ptero_console_watch",
+              "RO",
+              "Bounded live capture (5 - 120 s) when history is empty."
+            ],
+            [
+              "ptero_analyze_logs",
+              "RO",
+              "Fingerprinted issues, grouped stack traces, 16 pattern classes, lifecycle events, bounded summary."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Files"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Tool",
+            "Mode",
+            "Risk",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "ptero_list_files",
+              "RO",
+              "-",
+              "Path-confined directory listing."
+            ],
+            [
+              "ptero_read_file",
+              "RO",
+              "-",
+              "Size-capped read with protected-path policy, secret redaction and a SHA-256 hash for write_patch."
+            ],
+            [
+              "ptero_write_patch",
+              "MUT",
+              "MEDIUM",
+              "Hash-guarded diff-first editing: structured find/replace or full content, snapshot for rollback, re-read verification. dryRun previews. Refuses stale writes."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Application & dependencies"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Tool",
+            "Mode",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "ptero_detect_application",
+              "RO",
+              "runtime/application/distribution/version with confidence + evidence + profile (ready markers, fatal signatures, rollback targets)."
+            ],
+            [
+              "ptero_analyze_dependencies",
+              "RO",
+              "Manifests + plugin/mod listings → components and evidence-backed issues."
+            ],
+            [
+              "ptero_debug_context",
+              "RO",
+              "AI code debugging: stack frames → server files → bounded numbered snippets, config validation, symbol-to-plugin matching, hints; unresolved frames report what was searched."
+            ],
+            [
+              "ptero_search_files",
+              "RO",
+              "Bounded text/regex search across profile config locations and manifests with line numbers; jars/binaries skipped and reported."
+            ],
+            [
+              "ptero_validate_config",
+              "RO",
+              "Syntax validation for properties/JSON/YAML/dotenv with per-line issues (duplicate keys, parse errors)."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Diagnosis & incidents"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Tool",
+            "Mode",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "ptero_diagnose",
+              "RO",
+              "Deterministic pipeline → observed facts, probable causes with confidence, recommendations with risk, missing evidence, incident. Run before any remediation."
+            ],
+            [
+              "ptero_list_incidents / ptero_get_incident",
+              "RO",
+              "Filtered list; full incident with evidence rows + correlated changes."
+            ],
+            [
+              "ptero_update_incident",
+              "MUT (low)",
+              "State transitions (state machine enforced) and notes. Never touches servers."
+            ],
+            [
+              "ptero_get_change_history",
+              "RO",
+              "Change ledger: per server, around a timestamp, or per incident, with before/after hashes."
+            ],
+            [
+              "ptero_query_audit",
+              "RO",
+              "Append-only audit trail (actor, tool, decision, approval, correlation id)."
+            ],
+            [
+              "ptero_export_audit",
+              "RO",
+              "Compliance export of audit events (JSON or CSV, time-bounded, redacted)."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Remediation, approvals & verification"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Tool",
+            "Mode",
+            "Risk",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "ptero_propose_remediation",
+              "MUT (proposal only)",
+              "plan risk",
+              "Builds the plan: actions, risk, rollback strategy, blast radius, dry-run summary, historical effectiveness, expiry. Creates a pending approval for MEDIUM+. Executes nothing. Actions: restart_server, file_edit, file_revert, startup_variable_change, restore_backup."
+            ],
+            [
+              "ptero_approve_action",
+              "MUT (low)",
+              "-",
+              "approve/reject a pending proposal; deny-listed actions cannot be approved; expiry enforced."
+            ],
+            [
+              "ptero_simulate_remediation",
+              "RO",
+              "-",
+              "Pre-flight: patch freshness, port/allocation conflicts, policy blocks, restart implications."
+            ],
+            [
+              "ptero_execute_remediation",
+              "MUT",
+              "plan risk",
+              "The transaction: approval gate → baseline health → optional preflight backup → actions → restart → health wait + stabilization → post-change tests → success or automatic rollback. dryRun executes nothing."
+            ],
+            [
+              "ptero_rollback_remediation",
+              "MUT",
+              "HIGH",
+              "Executes the declared rollback (reverse patch / snapshot restore / startup variable restore); reports incomplete rollbacks honestly."
+            ],
+            [
+              "ptero_canary_remediate",
+              "MUT",
+              "plan risk",
+              "Applies the approved plan to one canary, verifies, then creates proposals for remaining group members."
+            ],
+            [
+              "ptero_run_tests",
+              "RO",
+              "-",
+              "Profile test suite: crash state, detection, health, error rate, ready markers. pre/post/smoke."
+            ],
+            [
+              "ptero_remediation_stats",
+              "RO",
+              "-",
+              "Explainable effectiveness history (attempts/success/rollback) + recent executions."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Backups, databases, schedules, network, users"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Tool",
+            "Mode",
+            "Risk",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "ptero_list_backups",
+              "RO",
+              "-",
+              "Backups with size, age, lock, success."
+            ],
+            [
+              "ptero_create_backup",
+              "MUT",
+              "LOW",
+              "Creates a backup (pre-step for risky changes)."
+            ],
+            [
+              "ptero_backup_status",
+              "RO",
+              "-",
+              "Coverage intelligence: newest usable age, failure streaks, suspicious sizes, warnings."
+            ],
+            [
+              "ptero_list_databases",
+              "RO",
+              "-",
+              "Databases (passwords redacted)."
+            ],
+            [
+              "ptero_manage_database",
+              "MUT",
+              "MEDIUM - HIGH",
+              "create / rotate_password / delete."
+            ],
+            [
+              "ptero_list_schedules / ptero_manage_schedule",
+              "RO/MUT",
+              "MEDIUM",
+              "Pterodactyl cron schedules: list; create/toggle/execute/delete (commands policy-checked)."
+            ],
+            [
+              "ptero_list_allocations",
+              "RO",
+              "-",
+              "Allocations with primary marked."
+            ],
+            [
+              "ptero_manage_allocation",
+              "MUT",
+              "MEDIUM",
+              "assign / primary / notes / release."
+            ],
+            [
+              "ptero_list_subusers / ptero_manage_subuser",
+              "RO/MUT",
+              "MEDIUM",
+              "Access list; invite/update/remove."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Infrastructure & Git"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Tool",
+            "Mode",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "ptero_get_topology",
+              "RO",
+              "Panels/nodes/servers/allocations/databases/apps/repos + relations; focus/depth neighborhoods; rebuild refreshes from panels."
+            ],
+            [
+              "ptero_network_diagnose",
+              "RO",
+              "Allocations, expected/primary port, server.properties match, console bind failures; TCP/HTTP probes only when policy.networkProbeAllowed and only against allocation addresses or configured targets."
+            ],
+            [
+              "ptero_investigate_incident",
+              "RO",
+              "Multi-server correlation: scope (server/node/panel/group), timelines, shared nodes/databases, one parent incident, least-destructive recommendation."
+            ],
+            [
+              "ptero_compare_known_good",
+              "RO",
+              "Diff current vs last known-good state (config hashes, startup vars, deps, git revision, health). capture=true forces a snapshot."
+            ],
+            [
+              "ptero_compare_server_group",
+              "RO",
+              "Config drift inside a configured group with unified diffs for outliers."
+            ],
+            [
+              "ptero_git_status",
+              "RO",
+              "Repo detection, branch, revision, remote (credentials stripped), dirty state + commits (console or GitHub/GitLab provider)."
+            ],
+            [
+              "ptero_git_history",
+              "RO",
+              "Commit history via GitHub/GitLab API (when git.tokens are configured), deployment/rollback ledger entries, optional revision compare with files-changed summary."
+            ],
+            [
+              "ptero_git_deploy",
+              "MUT",
+              "Pull/deploy via the panel pull endpoint; ledger-recorded."
+            ],
+            [
+              "ptero_git_rollback",
+              "MUT (HIGH, confirm)",
+              "Hard reset to a revision after a dirty-state check; refuses uncommitted changes without force=true."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Scheduler & admin"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Tool",
+            "Mode",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "ptero_list_scheduler_jobs",
+              "RO",
+              "PteroOps-internal scheduled jobs (config schedules) with last/next run and result."
+            ],
+            [
+              "ptero_run_scheduler_job",
+              "MUT (low)",
+              "Runs one job now (health scan, dependency audit, backup check, anomaly scan, retention prune, diagnose scope)."
+            ],
+            [
+              "ptero_admin_list_nodes / ptero_admin_list_users / ptero_admin_list_nests",
+              "RO",
+              ""
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Application-API views (need ptla_): nodes with maintenance flag, users, nests + eggs."
+        },
+        {
+          "type": "heading",
+          "text": "Resources"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "URI",
+            "Content"
+          ],
+          "rows": [
+            [
+              "ptero://capabilities",
+              "Panels, capabilities, policy summary"
+            ],
+            [
+              "ptero://servers",
+              "Cached inventory (state + last detection)"
+            ],
+            [
+              "ptero://incidents",
+              "Open incidents"
+            ],
+            [
+              "ptero://changes",
+              "Recent change ledger entries"
+            ],
+            [
+              "ptero://policies",
+              "Effective policy"
+            ],
+            [
+              "ptero://server/{panel}/{serverId}/health · /application · /recent-errors · /dependencies",
+              "Per-server compact JSON (also available with a bare serverId for the default panel)"
+            ],
+            [
+              "ptero://incident/{id}",
+              "Full incident + evidence"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Prompts"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Prompt",
+            "Guidance"
+          ],
+          "rows": [
+            [
+              "diagnose-server",
+              "Evidence-first ladder; restart prohibited during investigation"
+            ],
+            [
+              "investigate-crash-loop",
+              "First occurrence, fingerprints, change correlation, past incidents"
+            ],
+            [
+              "investigate-multi-server-incident",
+              "Correlate before touching anything; failure-domain first"
+            ],
+            [
+              "safe-restart",
+              "Preconditions, evidence capture, post-restart verification"
+            ],
+            [
+              "review-recent-changes",
+              "Change-ledger correlation, correlation ≠ causation"
+            ],
+            [
+              "prepare-remediation",
+              "Proposal with risk/rollback/blast radius, simulate, dry-run, approval"
+            ],
+            [
+              "verify-remediation",
+              "Post-change verification; rollback decision instead of stacking changes"
+            ],
+            [
+              "analyze-performance-regression",
+              "Metrics/baselines/comparison, no guessing"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Error shape"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{ \"error\": { \"code\": \"POLICY_DENIED\", \"message\": \"The server appears to be in a crash loop (3 short exits recently). ...\", \"hint\": \"Run ptero_diagnose ...\", \"details\": { \"crashEvidence\": [\"...\"] }, \"correlationId\": \"m3k2-9f0a1c2d3e4f\" }\n}"
+        },
+        {
+          "type": "paragraph",
+          "text": "Codes: CONFIG, AUTH, CAPABILITY_MISSING, NOT_FOUND, VALIDATION, POLICY_DENIED, RISK_TOO_HIGH, STALE_WRITE, RATE_LIMITED, TIMEOUT, UPSTREAM, INTERNAL. Oversized results return a VALIDATION error instructing you to narrow the query."
+        },
+        {
+          "type": "heading",
+          "text": "Server-level instructions Advertised to clients:"
+        },
+        {
+          "type": "paragraph",
+          "text": "capability-check first, diagnose before restart, evidence before action, mutations are audited/policy-checked, verify health after changes, keep queries bounded."
+        }
+      ]
+    },
+    {
+      "slug": "monitoring",
+      "title": "Monitoring & Observability",
+      "summary": "PteroOps exposes structured logs (stderr), Prometheus metrics, liveness/readiness probes and a read-only web console. Everything below works in both stdio and HTTP modes; the HTTP endpoints exist when --transport http is active.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "PteroOps exposes structured logs (stderr), Prometheus metrics, liveness/readiness probes and a read-only web console. Everything below works in both stdio and HTTP modes; the HTTP endpoints exist when --transport http is active."
+        },
+        {
+          "type": "heading",
+          "text": "Endpoints (HTTP transport)"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Endpoint",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "GET /health",
+              "Liveness, process is up (no dependencies touched)"
+            ],
+            [
+              "GET /ready",
+              "Readiness, database answers + at least one usable panel"
+            ],
+            [
+              "GET /metrics",
+              "Prometheus text exposition (no secrets, no Pterodactyl data)"
+            ],
+            [
+              "GET /ui",
+              "Read-only web console (overview, incidents, changes, topology, policies)"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "All endpoints require Authorization: Bearer <PTERO_HTTP_TOKEN> whenever authToken is configured. The web console additionally accepts ?token=... once, sets an HttpOnly cookie, and redirects to a clean URL."
+        },
+        {
+          "type": "heading",
+          "text": "Metrics reference"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Metric",
+            "Type",
+            "Labels",
+            "Meaning"
+          ],
+          "rows": [
+            [
+              "pteroops_incidents_total",
+              "counter",
+              "severity",
+              "Incidents opened (fingerprint dedup means repeats do not increment)"
+            ],
+            [
+              "pteroops_incidents_open",
+              "gauge",
+              "tenant",
+              "Currently open incidents"
+            ],
+            [
+              "pteroops_remediations_total",
+              "counter",
+              "state",
+              "Remediation transactions by state (succeeded, rolled_back, failed, …)"
+            ],
+            [
+              "pteroops_remediation_rollbacks_total",
+              "counter",
+              "-",
+              "Rollbacks started (automatic or manual)"
+            ],
+            [
+              "pteroops_health_status",
+              "gauge",
+              "server, status",
+              "1 for the current health status of a server, 0 for the others"
+            ],
+            [
+              "pteroops_mcp_tool_requests_total",
+              "counter",
+              "tool",
+              "MCP tool invocations"
+            ],
+            [
+              "pteroops_mcp_tool_failures_total",
+              "counter",
+              "tool, code",
+              "Tool errors by structured error code"
+            ],
+            [
+              "pteroops_mcp_tool_duration_ms",
+              "histogram",
+              "tool",
+              "Tool latency"
+            ],
+            [
+              "pteroops_pterodactyl_api_latency_ms",
+              "histogram",
+              "panel",
+              "Pterodactyl API latency"
+            ],
+            [
+              "pteroops_pterodactyl_api_requests_total",
+              "counter",
+              "panel, method, status",
+              "Panel API requests"
+            ],
+            [
+              "pteroops_pterodactyl_api_errors_total",
+              "counter",
+              "panel, status",
+              "Panel API 4xx/5xx"
+            ],
+            [
+              "pteroops_pterodactyl_api_rate_limited_total",
+              "counter",
+              "panel",
+              "429s observed"
+            ],
+            [
+              "pteroops_pterodactyl_api_circuit_open_total",
+              "counter",
+              "panel",
+              "Circuit breaker openings"
+            ],
+            [
+              "pteroops_console_events_ingested_total",
+              "counter",
+              "-",
+              "Console lines accepted"
+            ],
+            [
+              "pteroops_console_events_stored_total",
+              "counter",
+              "-",
+              "Console lines persisted"
+            ],
+            [
+              "pteroops_console_events_pruned_total",
+              "counter",
+              "-",
+              "Console lines deleted by retention"
+            ],
+            [
+              "pteroops_console_stream_connected_total",
+              "counter",
+              "panel",
+              "Console WS connections"
+            ],
+            [
+              "pteroops_console_stream_reconnects_total",
+              "counter",
+              "panel",
+              "Console WS reconnects"
+            ],
+            [
+              "pteroops_metric_samples_stored_total",
+              "counter",
+              "-",
+              "Resource samples stored"
+            ],
+            [
+              "pteroops_monitored_servers",
+              "gauge",
+              "-",
+              "Servers in the monitor loop"
+            ],
+            [
+              "pteroops_monitor_tick_duration_ms",
+              "histogram",
+              "-",
+              "Monitor tick duration"
+            ],
+            [
+              "pteroops_scheduler_jobs_total",
+              "counter",
+              "kind",
+              "Scheduled jobs executed"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Names are prefixed pteroops_ in Prometheus exposition; the in-code registry uses the bare names (e.g. mcp_tool_requests_total)."
+        },
+        {
+          "type": "heading",
+          "text": "Prometheus scrape config"
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "text": "scrape_configs: - job_name: pteroops scheme: http static_configs: - targets: [\"127.0.0.1:8080\"] authorization: credentials_file: /etc/prometheus/pteroops-token"
+        },
+        {
+          "type": "heading",
+          "text": "Alert examples"
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "text": "groups: - name: pteroops rules: - alert: PteroOpsIncidentOpen expr: pteroops_incidents_open > 0 for: 5m annotations: summary: \"PteroOps has open incidents ({{ $value }})\" - alert: PteroOpsCrashLoop expr: pteroops_health_status{status=\"crash_loop\"} == 1 for: 2m annotations: summary: \"Server {{ $labels.server }} is crash-looping\" - alert: PteroOpsToolFailures expr: increase(pteroops_mcp_tool_failures_total[15m]) > 10 annotations: summary: \"MCP tool failures are elevated for {{ $labels.tool }} ({{ $labels.code }})\" - alert: PteroOpsPanelRateLimited expr: increase(pteroops_pterodactyl_api_rate_limited_total[15m]) > 5 annotations: summary: \"Panel {{ $labels.panel }} is rate limiting PteroOps\" - alert: PteroOpsRemediationRollbacks expr: increase(pteroops_remediation_rollbacks_total[1h]) > 0 annotations: summary: \"A remediation rolled back, review the incident\" - alert: PteroOpsMonitorStalled expr: pteroops_monitored_servers == 0 for: 10m annotations: summary: \"The monitor loop sees no servers\""
+        },
+        {
+          "type": "heading",
+          "text": "Structured logs"
+        },
+        {
+          "type": "paragraph",
+          "text": "Logs are JSON lines on stderr (stdout stays protocol-clean for stdio MCP). Every record has ts, level, msg plus bindings such as panel, server, component, incidentId, correlationId (from MCP tool calls) and tool. All strings pass the redaction engine before being written."
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "text": "{\"ts\":\"2026-09-28T21:16:03.054Z\",\"level\":\"info\",\"msg\":\"change recorded\",\"changeId\":\"...\",\"panel\":\"production\",\"server\":\"survival\",\"action\":\"file_write\",\"actor\":\"mcp-client\",\"result\":\"success\"}"
+        },
+        {
+          "type": "paragraph",
+          "text": "Correlation IDs are returned in structured MCP errors (error.correlationId) and stored in audit rows, so a single grep follows an action from MCP call to audit record to change ledger entry."
+        },
+        {
+          "type": "heading",
+          "text": "Web console GET /ui"
+        },
+        {
+          "type": "paragraph",
+          "text": "(with the bearer token or ?token= once) renders:"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Overview, fleet counts, per-server health with scores, open incidents, recent changes (auto-refreshes every 30 s)",
+            "Incidents, list and per-incident pages with probable causes, evidence and notes",
+            "Changes, the change ledger with before/after hashes",
+            "Topology, nodes and relations from the infrastructure graph",
+            "Policies, the effective policy document It is strictly read-only: no tool calls, no mutations. All values are HTML-escaped."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "What to alert on first"
+        },
+        {
+          "type": "steps",
+          "items": [
+            "pteroops_incidents_open, something needs a human.",
+            "pteroops_health_status{status=\"crash_loop\"}, the flagship failure mode.",
+            "pteroops_remediation_rollbacks_total, a fix made things worse and was undone.",
+            "pteroops_pterodactyl_api_rate_limited_total, lower the monitoring interval."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "project-reference",
+      "title": "PteroOps-MCP reference",
+      "summary": "AI-powered server operations and monitoring for Pterodactyl panels, served over the Model Context Protocol. Give Claude, Codex or any MCP-capable agent real, read-and-write access to your servers: deployments, diagnostics, backups, monitoring - through a typed tool surface instead of copy-pasting panel URLs into prompts.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "AI-powered server operations and monitoring for Pterodactyl panels, served over the Model Context Protocol. Give Claude, Codex or any MCP-capable agent real, read-and-write access to your servers: deployments, diagnostics, backups, monitoring - through a typed tool surface instead of copy-pasting panel URLs into prompts."
+        },
+        {
+          "type": "heading",
+          "text": "What it does"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Typed MCP tools - servers, files, databases, accounts, schedules, backups and diagnostics exposed as structured tools with annotations (read-only vs mutating) so agents behave responsibly.",
+            "Investigation ladder - the agent guide encodes an evidence-based troubleshooting pattern (logs first, config second, actions last) so AI sessions act like an SRE instead of guessing.",
+            "Monitoring built-in - Prometheus metrics, alert rules sample bundle and logs ingestion; agents can poll and reason about health.",
+            "Multi-transport - stdio for local CLI agents, HTTP for remote teams, Docker for homelabs, systemd for bare metal; one binary everywhere."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Who it is for"
+        },
+        {
+          "type": "paragraph",
+          "text": "Pterodactyl/Pelican panel operators who want AI-assisted ops without giving an agent their panel password, platform teams standardizing how multiple assistants act against game infrastructure, and homelabbers who want a typed, auditable automation surface."
+        },
+        {
+          "type": "heading",
+          "text": "Getting started"
+        },
+        {
+          "type": "steps",
+          "items": [
+            "Grab a release or install with npm/Docker (the installation page has the exact one-liners).",
+            "Run pteroops login against your panel URL with an API key - the key stays in the local keyring.",
+            "Connect the MCP client of your choice (Claude Code, Codex, Cursor, custom HTTP agents) per the integrations page.",
+            "Ask naturally: \"show RAM pressure across all servers\", \"grep the last 100 lines for OOM kills\", \"restart the minecraft-2 server after backing up\"."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Where the detail lives"
+        },
+        {
+          "type": "paragraph",
+          "text": "The sidebar carries the full tool and capability map, web console reference, install and configuration manuals, exact integration snippets (Claude Code, Cursor, VS Code, HTTP, Docker) and the MCP reference with annotations and when-NOT-to-use notes. The monitoring page documents the Prometheus endpoint and alert bundle."
+        },
+        {
+          "type": "heading",
+          "text": "Links"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Source: github.com/PotenFYR-Studios/PteroOps-MCP (https://github.com/PotenFYR-Studios/PteroOps-MCP)",
+            "npm: npmjs.com/package/pteroops-mcp (https://www.npmjs.com/package/pteroops-mcp)"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "status",
+      "title": "Status Living tracker:",
+      "summary": "what is IMPLEMENTED, PARTIAL (with the exact caveat) or PLANNED. Update it in the same change as the code, if this file and the code disagree, fix one immediately. Current milestone: all phases delivered. 63 MCP tools, 14 resources, 8 prompts; 270 tests on SQLite (3 DB/Redis cases skipped without env) · 273/273 with PostgreSQL 16 + Redis 7; lint/typecheck/build green; stdio + HTTP smoke-verified; web console; AI code debugging; installers + release pipeline; org-styled documentation site.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "what is IMPLEMENTED, PARTIAL (with the exact caveat) or PLANNED. Update it in the same change as the code, if this file and the code disagree, fix one immediately. Current milestone: all phases delivered. 63 MCP tools, 14 resources, 8 prompts; 270 tests on SQLite (3 DB/Redis cases skipped without env) · 273/273 with PostgreSQL 16 + Redis 7; lint/typecheck/build green; stdio + HTTP smoke-verified; web console; AI code debugging; installers + release pipeline; org-styled documentation site."
+        },
+        {
+          "type": "heading",
+          "text": "Phases"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Phase",
+            "Scope",
+            "Status"
+          ],
+          "rows": [
+            [
+              "A",
+              "Foundation & Pterodactyl access",
+              "DONE"
+            ],
+            [
+              "B",
+              "Console subsystem",
+              "DONE"
+            ],
+            [
+              "C",
+              "Incidents, changes, audit",
+              "DONE"
+            ],
+            [
+              "D",
+              "Detection, profiles, log & dependency intelligence",
+              "DONE"
+            ],
+            [
+              "E",
+              "Health, crash-loop, diagnosis (vertical slice)",
+              "DONE"
+            ],
+            [
+              "F",
+              "Remediation, approvals, policy, rollback",
+              "DONE"
+            ],
+            [
+              "G",
+              "Git, network, topology, correlation",
+              "DONE"
+            ],
+            [
+              "H",
+              "Baselines, forecasting, known-good, scheduler",
+              "DONE"
+            ],
+            [
+              "I",
+              "Drift, blast radius, simulator, canary, effectiveness",
+              "DONE"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Infrastructure"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Capability",
+            "Status",
+            "Notes"
+          ],
+          "rows": [
+            [
+              "SQLite persistence (node:sqlite)",
+              "IMPLEMENTED",
+              "default driver"
+            ],
+            [
+              "PostgreSQL persistence (pg)",
+              "IMPLEMENTED",
+              "storage.driver: postgres; full suite passes against PG 16; CI service job"
+            ],
+            [
+              "Redis distributed locks",
+              "IMPLEMENTED",
+              "storage.redisUrl; scheduler + monitor take cross-instance locks; CI service job"
+            ],
+            [
+              "Read-only web console",
+              "IMPLEMENTED",
+              "/ui served by the HTTP transport; token via bearer/cookie/query; HTML-escaped; access-log-free"
+            ],
+            [
+              "Audit export (JSON/CSV)",
+              "IMPLEMENTED",
+              "ptero_export_audit; retention presets incl. compliance (keep forever)"
+            ],
+            [
+              "Prometheus metrics",
+              "IMPLEMENTED",
+              "incidents/remediations/health; see docs/monitoring.md"
+            ],
+            [
+              "Deployment manifests",
+              "IMPLEMENTED",
+              "Dockerfile, docker-compose, deploy/k8s.yaml, deploy/pteroops.service, nginx/Caddy examples"
+            ],
+            [
+              "Installers",
+              "IMPLEMENTED",
+              "scripts/install.sh / scripts/install.ps1: Node check, source|release|npm methods, PATH launcher, update, uninstall/purge, offline overrides"
+            ],
+            [
+              "Release pipeline",
+              "IMPLEMENTED",
+              ".github/workflows/release.yml: gates → npm pack → GitHub release → optional npm publish"
+            ],
+            [
+              "Docs site",
+              "IMPLEMENTED",
+              "docs/site/ renders these docs; GitHub Pages workflow"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Module highlights"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Module",
+            "Status",
+            "Notes"
+          ],
+          "rows": [
+            [
+              "Client API (servers, resources, startup, power, console, files, backups, databases, schedules, allocations, subusers, git pull)",
+              "IMPLEMENTED",
+              "mock-panel tested"
+            ],
+            [
+              "Application API (servers, nodes, users, nests, eggs, locations)",
+              "IMPLEMENTED",
+              "admin tools exposed"
+            ],
+            [
+              "WebSocket console streamer + manager",
+              "IMPLEMENTED",
+              "reconnect/backoff/token refresh"
+            ],
+            [
+              "Console intelligence (classify, fingerprints, bounded query, retention)",
+              "IMPLEMENTED",
+              ""
+            ],
+            [
+              "Log intelligence (16 pattern classes, stack traces, lifecycle)",
+              "IMPLEMENTED",
+              "positive + negative fixtures"
+            ],
+            [
+              "Application detection",
+              "IMPLEMENTED",
+              "Minecraft, Node (+8 frameworks), Python, PHP, Ruby, Go, Rust, Java, dedicated game servers, docker-compose, generic container"
+            ],
+            [
+              "Dependency analysis",
+              "IMPLEMENTED",
+              "Node, Python, JVM (Maven/Gradle + catalogs), Go, Rust, PHP, Ruby, .NET, Minecraft plugins/mods"
+            ],
+            [
+              "Crash-loop detection + health engine",
+              "IMPLEMENTED",
+              "persistent via process_events"
+            ],
+            [
+              "Diagnostic engine",
+              "IMPLEMENTED",
+              "facts/causes/confidence/missing evidence; code context from stack frames"
+            ],
+            [
+              "AI code debugging",
+              "IMPLEMENTED",
+              "ptero_debug_context, ptero_search_files, ptero_validate_config"
+            ],
+            [
+              "Incidents, change ledger, audit",
+              "IMPLEMENTED",
+              "metrics wired"
+            ],
+            [
+              "Safe file editor + snapshots",
+              "IMPLEMENTED",
+              "hash-guarded, diff-first, verified"
+            ],
+            [
+              "Approvals + transactional remediation + rollback + tests",
+              "IMPLEMENTED",
+              "dry-run, stabilization window, effectiveness stats"
+            ],
+            [
+              "Blast radius / simulator / canary",
+              "IMPLEMENTED",
+              ""
+            ],
+            [
+              "Topology + cross-server correlation",
+              "IMPLEMENTED",
+              "ptero_investigate_incident"
+            ],
+            [
+              "Network diagnostics",
+              "IMPLEMENTED",
+              "probing opt-in, allocation-scoped"
+            ],
+            [
+              "Git awareness",
+              "PARTIAL",
+              "files-based facts + provider API (GitHub/GitLab) history/compare + console-based dirty state when the egg exposes a shell"
+            ],
+            [
+              "Baselines / forecasting / known-good",
+              "IMPLEMENTED",
+              "statistical, labeled estimates"
+            ],
+            [
+              "Scheduler (health, diagnose, deps, backups, anomalies, retention)",
+              "IMPLEMENTED",
+              "distributed-lock safe"
+            ],
+            [
+              "Drift / server groups / canary follow-ups",
+              "IMPLEMENTED",
+              ""
+            ],
+            [
+              "MCP surface",
+              "IMPLEMENTED",
+              "63 tools / 14 resources / 8 prompts"
+            ],
+            [
+              "Transports + UI",
+              "IMPLEMENTED",
+              "stdio, HTTP, /health, /ready, /metrics, /ui"
+            ],
+            [
+              "Tests",
+              "IMPLEMENTED",
+              "270 (SQLite; 3 skipped without DB env) / 273 (PostgreSQL + Redis) incl. security, isolation, resolver, scheduler, UI"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Honest limitations"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Limitation",
+            "Reality"
+          ],
+          "rows": [
+            [
+              "Git dirty-state / commit log without provider tokens",
+              "Requires the server console to be a shell. Without an active console and without a GitHub/GitLab token, dirty is reported as null with a note instead of guessing. Commit history works over the provider API when git.tokens are configured."
+            ],
+            [
+              "Backup restore rollback",
+              "A backup restore cannot be automatically reversed; plans mark it as manual recovery and report incomplete rollback honestly."
+            ],
+            [
+              "Game-server detection",
+              "Heuristic (steamcmd/egg/image/console signals) with capped confidence (≤ 0.85); never fabricates versions."
+            ],
+            [
+              "Lifecycle metrics for MCP sessions",
+              "mcp_http_sessions gauge only; no request-level tracing beyond correlation IDs."
+            ],
+            [
+              "Hosted control plane",
+              "Architecture, tenant scoping, PostgreSQL and Redis (locks) are ready; no multi-tenant hosting UI/service exists."
+            ],
+            [
+              "Kafka / Kubernetes-based orchestration",
+              "Intentionally out of scope (deploy manifests exist; no orchestrator dependency)."
+            ]
+          ]
+        }
+      ]
     }
   ],
   "logo": "assets/logo.png"
