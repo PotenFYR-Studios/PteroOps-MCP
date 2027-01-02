@@ -1,0 +1,872 @@
+{
+  "$schema": "https://docs.potenfyr.in/docs.schema.json",
+  "category": "Security & APIs",
+  "pages": [
+    {
+      "slug": "overview",
+      "title": "PteroOps-MCP",
+      "summary": "Monitor Pterodactyl servers and investigate incidents through MCP.",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Architecture"
+        },
+        {
+          "type": "architecture",
+          "stages": [
+            "MCP client",
+            "PteroOps tools",
+            "Pterodactyl panel"
+          ]
+        },
+        {
+          "type": "source",
+          "path": "src/index.ts",
+          "text": "Explore the implementation"
+        },
+        {
+          "type": "heading",
+          "text": "Configuration"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Setting",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "tenant",
+              "Select the workspace identity."
+            ],
+            [
+              "panels.production.url",
+              "Replace the example with your panel address."
+            ]
+          ]
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "text": "tenant: local\npanels:\n  production:\n    url: https://panel.example.com\n    clientKey: ${PTERO_PROD_CLIENT_KEY}\n    applicationKey: ${PTERO_PROD_APP_KEY}"
+        },
+        {
+          "type": "source",
+          "path": "pteroops.config.example.yaml",
+          "text": "Configuration reference"
+        },
+        {
+          "type": "heading",
+          "text": "Verification"
+        },
+        {
+          "type": "details",
+          "title": "How do I check the result?",
+          "text": "Set the referenced credentials in the process environment. Use a read-only listing first and verify that it returns the expected panel."
+        },
+        {
+          "type": "heading",
+          "text": "Workflows"
+        },
+        {
+          "type": "source",
+          "path": ".github/workflows/ci.yml",
+          "text": "ci"
+        },
+        {
+          "type": "source",
+          "path": ".github/workflows/release.yml",
+          "text": "release"
+        }
+      ]
+    },
+    {
+      "slug": "operator-guide",
+      "title": "Run the mock panel demonstration",
+      "summary": "Follow a first run, verify the result and diagnose a common failure in PteroOps-MCP.",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Before you start"
+        },
+        {
+          "type": "paragraph",
+          "text": "Install the locked npm dependencies and build the TypeScript distribution. Run the demo in a clean working tree because it writes docs/demo-transcript.md."
+        },
+        {
+          "type": "heading",
+          "text": "First run"
+        },
+        {
+          "type": "paragraph",
+          "text": "Read the generated transcript. The demo connects an MCP client to the server using an in-memory transport and a scripted panel. This checks the tool path without a production token."
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "npm ci\nnpm run build\nnpm run demo"
+        },
+        {
+          "type": "heading",
+          "text": "Check the result"
+        },
+        {
+          "type": "paragraph",
+          "text": "Before configuring a real panel, copy the example configuration and replace the example URL. Supply credentials through the referenced environment variables. Confirm a read-only result for the intended tenant and panel first."
+        },
+        {
+          "type": "details",
+          "title": "The demo succeeds but a real client cannot connect",
+          "text": "Check the configured transport and the panel alias. Confirm that all referenced environment variables exist in the service process. For HTTP deployments compare /health and /ready before invoking a tool."
+        },
+        {
+          "type": "source",
+          "path": "pteroops.config.example.yaml",
+          "text": "Configuration reference"
+        }
+      ]
+    },
+    {
+      "slug": "system-design",
+      "title": "Architecture and settings",
+      "summary": "Trace PteroOps-MCP through its implementation and identify the settings that change the result.",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "How the parts fit together"
+        },
+        {
+          "type": "architecture",
+          "stages": [
+            "MCP request",
+            "Tool registration",
+            "Configured services",
+            "Panel response"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "The server registers tools against services constructed from configuration. The panel name chooses the target and the policy determines whether additional approval is needed. The demo uses a mock endpoint, so a successful demo cannot establish connectivity to a real panel."
+        },
+        {
+          "type": "heading",
+          "text": "Settings and behavior"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Control",
+            "What to check"
+          ],
+          "rows": [
+            [
+              "tenant",
+              "Separate operations by the configured tenant."
+            ],
+            [
+              "defaultPanel",
+              "Use an existing key from panels."
+            ],
+            [
+              "panels.production.url",
+              "Set the base URL for the selected panel."
+            ],
+            [
+              "storage.driver",
+              "Choose sqlite or postgres and configure the matching persistence settings."
+            ],
+            [
+              "approval.requireApproval",
+              "Inspect which actions need review before exposing tools to a client."
+            ],
+            [
+              "http.enabled",
+              "Enable only for deployments that require the HTTP transport."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Implementation map"
+        },
+        {
+          "type": "source",
+          "text": "Mock panel and client",
+          "path": "scripts/demo-transcript.mjs"
+        },
+        {
+          "type": "source",
+          "text": "Configuration loading",
+          "path": "src/config/loader.ts"
+        },
+        {
+          "type": "source",
+          "text": "Tool registration",
+          "path": "src/mcp/server.ts"
+        },
+        {
+          "type": "source",
+          "text": "Approval decisions",
+          "path": "src/approvals/service.ts"
+        },
+        {
+          "type": "source",
+          "text": "Service construction",
+          "path": "src/container.ts"
+        }
+      ]
+    },
+    {
+      "slug": "variable-catalog",
+      "title": "Configuration reference",
+      "summary": "Inspect the settings in pteroops.config.example.yaml by section. These are the checked-in examples, not the active configuration of a running server.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Compare these values with the file shipped on this branch before editing your deployment. Lists are summarized by length. Check the original file for ordering and nested entries."
+        },
+        {
+          "type": "source",
+          "text": "Open the complete configuration",
+          "path": "pteroops.config.example.yaml"
+        },
+        {
+          "type": "heading",
+          "text": "Top-level values"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "tenant",
+              "string",
+              "local"
+            ],
+            [
+              "defaultPanel",
+              "string",
+              "production"
+            ],
+            [
+              "schedules",
+              "List",
+              "3 entries"
+            ],
+            [
+              "emergencyOverride",
+              "boolean",
+              "false"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "panels"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "panels.production.url",
+              "string",
+              "https://panel.example.com"
+            ],
+            [
+              "panels.production.clientKey",
+              "string",
+              "See sample file"
+            ],
+            [
+              "panels.production.applicationKey",
+              "string",
+              "See sample file"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "groups"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "groups.minecraft",
+              "List",
+              "1 entries"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "storage"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "storage.driver",
+              "string",
+              "sqlite"
+            ],
+            [
+              "storage.dataDir",
+              "string",
+              "./data"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "retention"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "retention.preset",
+              "string",
+              "default"
+            ],
+            [
+              "retention.auditDays",
+              "number",
+              "0"
+            ],
+            [
+              "retention.changesDays",
+              "number",
+              "0"
+            ],
+            [
+              "retention.resolvedIncidentDays",
+              "number",
+              "0"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "console"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "console.persist",
+              "boolean",
+              "true"
+            ],
+            [
+              "console.retentionHours",
+              "number",
+              "168"
+            ],
+            [
+              "console.maxEventsPerServer",
+              "number",
+              "200000"
+            ],
+            [
+              "console.captureWarnAndAbove",
+              "boolean",
+              "false"
+            ],
+            [
+              "console.backfillOnConnect",
+              "boolean",
+              "true"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "monitoring"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "monitoring.enabled",
+              "boolean",
+              "true"
+            ],
+            [
+              "monitoring.intervalSeconds",
+              "number",
+              "30"
+            ],
+            [
+              "monitoring.serverListCacheSeconds",
+              "number",
+              "300"
+            ],
+            [
+              "monitoring.concurrency",
+              "number",
+              "4"
+            ],
+            [
+              "monitoring.metricsRetentionHours",
+              "number",
+              "72"
+            ],
+            [
+              "monitoring.processEventsRetentionDays",
+              "number",
+              "30"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "diagnostics"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "diagnostics.defaultWindowMinutes",
+              "number",
+              "30"
+            ],
+            [
+              "diagnostics.maxEventsPerAnalysis",
+              "number",
+              "5000"
+            ],
+            [
+              "diagnostics.bundleCacheSeconds",
+              "number",
+              "60"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "remediation"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "remediation.healthTimeoutSeconds",
+              "number",
+              "300"
+            ],
+            [
+              "remediation.healthPollSeconds",
+              "number",
+              "10"
+            ],
+            [
+              "remediation.stabilizationSeconds",
+              "number",
+              "60"
+            ],
+            [
+              "remediation.requireFreshBackupMinutes",
+              "number",
+              "0"
+            ],
+            [
+              "remediation.maxActionsPerPlan",
+              "number",
+              "10"
+            ],
+            [
+              "remediation.snapshotMaxBytes",
+              "number",
+              "262144"
+            ],
+            [
+              "remediation.snapshotRetentionDays",
+              "number",
+              "30"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "policy"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "policy.protectedPaths",
+              "List",
+              "6 entries"
+            ],
+            [
+              "policy.blockedCommands",
+              "List",
+              "6 entries"
+            ],
+            [
+              "policy.allowedCommands",
+              "List",
+              "0 entries"
+            ],
+            [
+              "policy.maxRestartsPerHour",
+              "number",
+              "5"
+            ],
+            [
+              "policy.maxFileSizeBytes",
+              "number",
+              "2000000"
+            ],
+            [
+              "policy.networkProbeAllowed",
+              "boolean",
+              "false"
+            ],
+            [
+              "policy.networkProbeTargets",
+              "List",
+              "0 entries"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "approval"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "approval.autoApprove",
+              "List",
+              "3 entries"
+            ],
+            [
+              "approval.requireApproval",
+              "List",
+              "8 entries"
+            ],
+            [
+              "approval.deny",
+              "List",
+              "2 entries"
+            ],
+            [
+              "approval.defaultExpiryMinutes",
+              "number",
+              "120"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "git"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "git.enabled",
+              "boolean",
+              "false"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "http"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "http.enabled",
+              "boolean",
+              "false"
+            ],
+            [
+              "http.host",
+              "string",
+              "127.0.0.1"
+            ],
+            [
+              "http.port",
+              "number",
+              "8080"
+            ],
+            [
+              "http.exposeMetrics",
+              "boolean",
+              "true"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "log"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "log.level",
+              "string",
+              "info"
+            ],
+            [
+              "log.pretty",
+              "boolean",
+              "false"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "redaction"
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Path",
+            "Type",
+            "Example value"
+          ],
+          "rows": [
+            [
+              "redaction.extraPatterns",
+              "List",
+              "0 entries"
+            ],
+            [
+              "redaction.extraSecrets",
+              "List",
+              "0 entries"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "delivery-guide",
+      "title": "Tests and delivery",
+      "summary": "Run local checks and understand how changes to PteroOps-MCP reach users.",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Local checks"
+        },
+        {
+          "type": "paragraph",
+          "text": "Run from the repository root in a clean checkout with the project toolchain installed."
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "text": "npm run lint\nnpm run typecheck\nnpm run test\nnpm run build"
+        },
+        {
+          "type": "paragraph",
+          "text": "Compare the tool-level integration test with the approval tests. The database verification job covers persistence independently of the main build."
+        },
+        {
+          "type": "source",
+          "text": "Inspect the check or its implementation",
+          "path": "tests/mcp/vertical-slice.test.ts"
+        },
+        {
+          "type": "heading",
+          "text": "Automation triggers"
+        },
+        {
+          "type": "paragraph",
+          "text": "The main branch runs verification. Version tags and manual release requests enter the separate release pipeline. Match the requested version to the package version and inspect the package contents."
+        },
+        {
+          "type": "source",
+          "text": "ci",
+          "path": ".github/workflows/ci.yml"
+        },
+        {
+          "type": "paragraph",
+          "text": "Triggered by push (branches main) · pull request."
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Job",
+            "Requires",
+            "Selected steps or reusable workflow"
+          ],
+          "rows": [
+            [
+              "verify",
+              "No prerequisite job",
+              "Lint, typecheck, test and build"
+            ],
+            [
+              "verify-databases",
+              "No prerequisite job",
+              "Assert PostgreSQL tests actually ran"
+            ],
+            [
+              "security",
+              "No prerequisite job",
+              "Production dependency audit"
+            ]
+          ]
+        },
+        {
+          "type": "source",
+          "text": "release",
+          "path": ".github/workflows/release.yml"
+        },
+        {
+          "type": "paragraph",
+          "text": "Triggered by push (tags v*) · workflow dispatch."
+        },
+        {
+          "type": "table",
+          "columns": [
+            "Job",
+            "Requires",
+            "Selected steps or reusable workflow"
+          ],
+          "rows": [
+            [
+              "release",
+              "No prerequisite job",
+              "Attach the tarball to the GitHub release / Publish to npm (only when NPM_TOKEN is configured) / Note when npm publishing was skipped"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Inspect a run"
+        },
+        {
+          "type": "steps",
+          "items": [
+            "Open Actions and match the branch and commit to the change you are checking.",
+            "Inspect the first failed job and its prerequisites. A skipped job may have a branch filter or a failed dependency.",
+            "For published artifacts, compare the revision and filename with the release or deployment record before distributing it."
+          ]
+        },
+        {
+          "type": "link",
+          "text": "View workflow runs",
+          "href": "https://github.com/PotenFYR-Studios/PteroOps-MCP/actions"
+        },
+        {
+          "type": "link",
+          "text": "Browse release history",
+          "href": "https://github.com/PotenFYR-Studios/PteroOps-MCP/releases"
+        }
+      ]
+    },
+    {
+      "slug": "walkthrough",
+      "title": "PteroOps-MCP walkthrough",
+      "summary": "Follow the mock-panel transcript from a restart loop to three Java heap errors. The slides summarize selected diagnostic fields.",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Health check"
+        },
+        {
+          "type": "paragraph",
+          "text": "The sample health response identifies repeated exits in a Paper server. Three short runs in 15 minutes put the server in a crash loop."
+        },
+        {
+          "type": "image",
+          "src": "assets/preview.png",
+          "alt": "PteroOps-MCP · Health check"
+        },
+        {
+          "type": "heading",
+          "text": "Log analysis"
+        },
+        {
+          "type": "paragraph",
+          "text": "The mock-panel log analysis groups three fatal Java heap errors under one pattern. Compare the timestamps with the restart pattern."
+        },
+        {
+          "type": "image",
+          "src": "assets/detail.png",
+          "alt": "PteroOps-MCP · Log analysis"
+        }
+      ]
+    }
+  ],
+  "logo": "assets/logo.png"
+}

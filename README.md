@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/logo.png" width="88" height="88" alt="PteroOps-MCP logo"></p>
+
 <div align="center">
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:8b5cf6,50:ec4899,100:f97316&height=220&section=header&text=PteroOps&fontSize=64&fontColor=ffffff&fontAlignY=34&desc=AI%20SRE%20%C2%B7%20Self-healing%20%C2%B7%20Pterodactyl&descSize=20&descAlignY=56&animation=twinkling" width="100%" alt="PteroOps banner"/>
@@ -17,6 +19,16 @@
 </div>
 
 ---
+
+<!-- walkthrough -->
+## Visual walkthrough
+
+Follow the mock-panel transcript from a restart loop to three Java heap errors. The slides summarize selected diagnostic fields.
+
+[![Health check followed by log analysis](docs/assets/walkthrough.gif)](https://docs.potenfyr.in/repo/pteroops-mcp/)
+
+[1. Health check](docs/assets/preview.png) · [2. Log analysis](docs/assets/detail.png) · [Open documentation](https://docs.potenfyr.in/repo/pteroops-mcp/)
+<!-- /walkthrough -->
 
 ## Install
 
